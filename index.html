@@ -109,6 +109,11 @@ nav button span{display:block;font-size:20px} nav button.on{color:var(--lime);ba
 #petPop svg{width:190px;animation:wob 1.6s ease-in-out infinite;transform-origin:50% 95%}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 .ring .pet{cursor:pointer}
+#photoPop{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:30;display:none;align-items:center;justify-content:center;padding:16px;flex-direction:column;gap:12px} /* ป็อบอัพดูรูป */
+#photoPop img{max-width:100%;max-height:80vh;border-radius:14px}
+.photoBtn{background:none;border:0;color:var(--lime);font:inherit;font-size:13px;padding:4px 0;cursor:pointer}
+.sumt{width:100%;border-collapse:collapse;font-size:15px}.sumt td,.sumt th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:center}.sumt td:first-child,.sumt th:first-child{text-align:left}.red{color:#ff6b6b;font-weight:600}.grn{color:var(--lime);font-weight:600}
+.ibt{width:100%;font-size:12px;margin-top:8px;border-collapse:collapse}.ibt td,.ibt th{padding:3px 4px;text-align:center;border-bottom:1px solid var(--line)}
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:25;display:none;align-items:flex-end}
 #sheet .card{width:100%;max-width:520px;margin:0 auto;border-radius:24px 24px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 </style>
@@ -210,7 +215,7 @@ nav button span{display:block;font-size:20px} nav button.on{color:var(--lime);ba
             <button class="btn ghost small" id="btnCopy">คัดลอก</button>
           </div>
         </div>
-        <a class="btn ghost small" id="teamLink" target="_blank" style="margin-top:8px">👀 เปิดหน้าที่หมอเห็น</a>
+        <button class="btn ghost small" id="teamLink" style="margin-top:8px">👀 ดูรายละเอียด + รูปทุกคน</button>
       </div>
     </section>
 
@@ -253,6 +258,7 @@ nav button span{display:block;font-size:20px} nav button.on{color:var(--lime);ba
 <div id="teamView" class="hide">
   <header><div><small>รายงานฟิตเนสพนักงาน</small><h1 id="tvTitle" class="gtext"></h1></div>
     <div><button class="pill" id="tvPrev">‹ เดือนก่อน</button> <button class="pill" id="tvNext">ถัดไป ›</button></div></header>
+  <div style="max-width:520px;margin:0 auto 8px;padding:0 18px;display:flex;gap:8px;justify-content:flex-end"><button class="pill hide" id="tvReport">📋 ส่งรายงาน LINE</button><button class="pill hide" id="tvBack">‹ กลับหน้าหลัก</button><button class="pill hide" id="tvOut">🚪 ออกจากระบบ</button></div>
   <main id="tvBody"></main>
 </div>
 
@@ -270,6 +276,7 @@ nav button span{display:block;font-size:20px} nav button.on{color:var(--lime);ba
   <div class="bubble" id="petSay" style="font-size:16px"></div>
   <button class="btn" id="btnPopClose" style="margin-top:14px">สู้ ๆ 💪</button>
 </div></div>
+<div id="photoPop"><img id="photoImg" alt="รูปเช็คอิน"><button class="btn small" id="btnPhotoClose" style="max-width:200px">ปิด</button></div>
 <div id="toast"></div>
 <div id="loading">⏳ กำลังโหลด…</div>
 
@@ -389,7 +396,7 @@ $('btnLogin').onclick = async () => {
     AUTH = { name: pickName, pin: pin };
     const d = await call('login', AUTH);
     store.set(AUTH);                                          // จำไว้ ครั้งหน้าไม่ต้องใส่
-    d.me.animal ? enterApp(d) : showPetPick(d);               // ยังไม่เลือกสัตว์ → ไปหน้าเลือก
+    (d.me.animal || d.me.viewer) ? enterApp(d) : showPetPick(d);               // ยังไม่เลือกสัตว์ → ไปหน้าเลือก
   } catch (e) { toast('❌ ' + errMsg(e)); } finally { busy(false); }
 };
 
@@ -414,6 +421,7 @@ $('btnPet').onclick = async () => {
 
 // =================== แอปหลัก ===================
 function enterApp(d) {
+  if (d.me.viewer) { DATA = d; tvOffset = 0; return loadTeam(); }  // หมอ = ดูรายงานทีมอย่างเดียว
   ['login', 'petPick', 'teamView'].forEach(id => show(id, false)); show('app', true); busy(false);
   render(d);
 }
@@ -621,7 +629,6 @@ function render(d) {
   if (d.team) {
     $('teamOk').textContent = 'ครบเป้า ' + d.team.filter(t => t.count >= t.goal).length + '/' + d.team.length;
     $('teamList').innerHTML = d.team.map(t => '<div class="trow"><span style="width:96px">' + t.emoji + ' ' + esc(t.name) + '</span><div class="bar"><i style="width:' + Math.min(100, t.count / t.goal * 100) + '%"></i></div><span class="mute">' + t.count + '/' + t.goal + '</span></div>').join('');
-    $('teamLink').href = d.teamUrl;
   }
 
   // ประวัติ
@@ -631,7 +638,7 @@ function render(d) {
     '<div style="display:flex;justify-content:space-between;gap:6px"><span>' + esc(r.inT) + ' → ' + esc(r.outT) + ' · ' + esc(r.min) + ' นาที</span><span class="badge ' + (cls[r.status] || '') + '">' + esc(r.status) + '</span></div>' +
     '<div class="mute">📍 ' + esc(r.branch) + (r.workout ? ' · 🏋️ ' + esc(r.workout) : '') + '</div>' +
     (r.note ? '<div class="mute">' + esc(r.note) + '</div>' : '') +
-    (r.photo ? '<a href="' + esc(r.photo) + '" target="_blank" style="font-size:13px">ดูรูป →</a>' : '') + '</div></div>').join('') : 'ยังไม่มีข้อมูล';
+    (r.photo ? '<button class="photoBtn" data-u="' + esc(r.photo) + '">📷 ดูรูป</button>' : '') + '</div></div>').join('') : 'ยังไม่มีข้อมูล';
 
   // InBody
   $('ibList').innerHTML = d.inbody.length ? '<table><tr><th>วันที่</th><th>นน.</th><th>SMM</th><th>PBF%</th><th>BMI</th><th>VFL</th></tr>' +
@@ -643,22 +650,41 @@ function render(d) {
 function loadTeam() {
   ['login', 'petPick', 'app'].forEach(id => show(id, false)); show('teamView', true);
   busy(true, '⏳ กำลังโหลด…');
-  call('getTeamPublic', TVKEY, tvOffset).then(t => {
+  show('tvBack', !!(AUTH && DATA && !DATA.me.viewer)); show('tvOut', !!(AUTH && DATA && DATA.me.viewer)); show('tvReport', !!(AUTH && DATA && DATA.me.admin)); // แอดมินมีปุ่มกลับ หมอมีปุ่มออก
+  (AUTH && !TVKEY ? call('getTeam', AUTH, tvOffset) : call('getTeamPublic', TVKEY, tvOffset)).then(t => {
     busy(false);
     $('tvTitle').textContent = t.title;
     $('tvNext').style.visibility = t.offset < 0 ? 'visible' : 'hidden'; // เดือนปัจจุบันไม่มีปุ่มถัดไป
     const ok = t.team.filter(x => x.count >= x.goal).length;
-    $('tvBody').innerHTML = '<div class="tip" style="margin-bottom:14px">ครบเป้า ' + ok + '/' + t.team.length + ' คน</div>' +
+    const cur = t.offset === 0;                                   // เดือนปัจจุบัน → มีคอลัมน์สัปดาห์นี้
+    const cell = (n, g) => '<td class="' + (n >= g ? 'grn' : 'red') + '">' + n + '/' + g + (n >= g ? ' ✓' : '') + '</td>'; // ขาด = ตัวแดง
+    const sum = '<div class="card"><h3 style="margin-top:0">สรุปรายคน</h3><table class="sumt"><tr><th>ชื่อ</th>' + (cur ? '<th>สัปดาห์นี้</th>' : '') + '<th>เดือนนี้</th></tr>' +
+      t.team.map(x => '<tr><td>' + esc(x.name) + '</td>' + (cur ? cell(x.wk, x.wkGoal) : '') + cell(x.count, x.goal) + '</tr>').join('') + '</table></div>';
+    $('tvBody').innerHTML = '<div class="tip" style="margin-bottom:14px">ครบเป้า ' + ok + '/' + t.team.length + ' คน</div>' + sum +
       t.team.slice().sort((a, b) => b.count - a.count).map(x =>
         '<div class="card"><div style="display:flex;align-items:center;gap:12px"><div style="width:70px">' + petSvg(x.animal, (x.lv == null ? 0 : x.lv) / 8) + '</div>' +
         '<div style="flex:1"><b style="font-size:18px">' + esc(x.name) + '</b> <span class="badge ' + (x.count >= x.goal ? 'b-ok' : 'b-bad') + '">' + x.count + '/' + x.goal + (x.count >= x.goal ? ' ครบ' : ' ขาด ' + (x.goal - x.count)) + '</span>' +
         '<div class="mute">' + (x.count ? 'เฉลี่ย ' + x.avg + ' นาที/ครั้ง' : 'เดือนนี้ยังไม่ได้ไป') + '</div></div></div>' +
+        (x.ib && x.ib.length ? '<table class="ibt"><tr><th>InBody</th><th>นน.</th><th>กล้าม</th><th>ไขมัน%</th><th>BMI</th><th>VFL</th></tr>' + x.ib.map(r => '<tr><td>' + [r.date, r.weight, r.smm, r.pbf, r.bmi, r.vfl].map(esc).join('</td><td>') + '</td></tr>').join('') + '</table>' : '') +
         (x.list.length ? x.list.map(s => '<div class="item"><div class="date"><b>' + s.d + '</b><span class="mute">' + esc(t.monthMap) + '</span></div><div style="flex:1">' +
           '<div>' + esc(s.inT) + ' → ' + esc(s.outT) + ' · ' + s.min + ' นาที</div><div class="mute">📍 ' + esc(s.branch) + (s.workout ? ' · 🏋️ ' + esc(s.workout) : '') + '</div>' +
-          (s.photo ? '<a href="' + esc(s.photo) + '" target="_blank" style="font-size:13px">ดูรูป →</a>' : '') + '</div></div>').join('') : '') + '</div>').join('');
+          (s.photo ? (AUTH ? '<button class="photoBtn" data-u="' + esc(s.photo) + '">📷 ดูรูป</button>' : '<a href="' + esc(s.photo) + '" target="_blank" style="font-size:13px">ดูรูป →</a>') : '') + '</div></div>').join('') : '') + '</div>').join('');
   }).catch(e => { busy(false); $('tvBody').innerHTML = '<div class="card">❌ ' + esc(errMsg(e)) + '</div>'; });
 }
 $('tvPrev').onclick = () => { tvOffset--; loadTeam(); };
+$('tvReport').onclick = async () => {                             // แอดมิน: ส่งรายงานรวมทาง LINE
+  try { busy(true); const txt = await call('getReport', AUTH); window.open('https://line.me/R/share?text=' + encodeURIComponent(txt), '_blank'); }
+  catch (e) { toast('❌ ' + errMsg(e)); } finally { busy(false); }
+};
+$('tvBack').onclick = () => { tvOffset = 0; enterApp(DATA); };      // แอดมินกลับหน้าแอปตัวเอง
+$('tvOut').onclick = () => { if (confirm('ออกจากระบบ?')) { store.clear(); AUTH = null; DATA = null; busy(true); showLogin(); } };
+$('teamLink').onclick = () => { tvOffset = 0; loadTeam(); };       // แอดมินเปิดหน้าทีมในแอป
+document.addEventListener('click', async e => {                  // กด 📷 ดูรูป → ดึงรูปมาแสดงในแอป
+  const b = e.target.closest('.photoBtn'); if (!b) return;
+  try { busy(true, '⏳ กำลังโหลดรูป…'); $('photoImg').src = await call('getPhoto', AUTH, b.dataset.u); $('photoPop').style.display = 'flex'; }
+  catch (err) { toast('❌ ' + errMsg(err)); } finally { busy(false); }
+});
+$('btnPhotoClose').onclick = () => { $('photoPop').style.display = 'none'; $('photoImg').src = ''; };
 $('tvNext').onclick = () => { if (tvOffset < 0) { tvOffset++; loadTeam(); } };
 
 $('ibDate').value = new Date().toLocaleDateString('sv-SE');
