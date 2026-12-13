@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gym Check-in</title>
+<meta name="theme-color" content="#101215">
+<meta name="apple-mobile-web-app-capable" content="yes"><!-- เปิดจากหน้าจอโฮมแบบเต็มจอเหมือนแอป -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gym Check-in">
+<link rel="apple-touch-icon" href="apple-touch-icon.png"><!-- ไอคอนบนหน้าจอโฮม iPhone -->
+<link rel="manifest" href="manifest.json"><!-- ไอคอน/ชื่อแอปบน Android -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet"><!-- ฟอนต์ Kanit -->
+<style>
+/* ---------- โทนสี: ดำนุ่ม + เขียวมะนาว/มิ้นต์ ---------- */
+:root{--bg:#101215;--card:#1a1d22;--card2:#23272e;--line:#2c313a;--ink:#f1f3f5;--mute:#8d96a3;
+  --lime:#c8f169;--mint:#6ee7b7;--grad:linear-gradient(135deg,#c8f169,#6ee7b7);--bad:#ff8a8a;--warn:#ffcf70;--r:22px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"Kanit",-apple-system,sans-serif;font-weight:300;background:var(--bg);color:var(--ink);padding-bottom:90px;color-scheme:dark}
+b,h1,h3{font-weight:500}
+main,header{max-width:520px;margin:auto}
+main{padding:0 16px}
+header{padding:22px 18px 10px;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:24px}
+header h1 span,.gtext{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+header small{color:var(--mute);font-size:13px}
+.pill{background:var(--card2);border:0;border-radius:99px;padding:7px 12px;font:300 13px "Kanit",sans-serif;color:var(--lime);white-space:nowrap}
+.card{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:14px;border:1px solid var(--line)}
+.card h3{margin:0 0 12px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.mute{color:var(--mute);font-size:13px}
+.hide{display:none!important}
+section{display:none} section.on{display:block;animation:fade .25s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.btn{width:100%;padding:16px;border:0;border-radius:18px;font:500 17px "Kanit",sans-serif;color:#0f1a10;background:var(--grad);display:block;text-align:center;text-decoration:none}
+.btn.ghost{background:var(--card2);color:var(--ink)}
+.btn.small{padding:11px;font-size:15px}
+.btn:active{transform:scale(.98)}
+/* ---------- วงแหวน + สัตว์ตรงกลาง ---------- */
+.hero{display:flex;gap:14px;align-items:center}
+.ring{position:relative;width:172px;height:172px;flex:none}
+.ring>svg{transform:rotate(-90deg)}
+.ring .in{position:absolute;inset:14px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .pet svg{width:104px;display:block;animation:wob 1.6s ease-in-out infinite;transform-origin:50% 95%} /* ดุ๊กดิ๊ก */
+@keyframes wob{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-3px)}}
+.ring .cnt{font-size:15px;margin-top:-2px}.ring .cnt b{font-size:22px}
+.stats{flex:1;display:grid;gap:10px}
+.stat{background:var(--card2);border-radius:16px;padding:10px 12px}
+.stat .v{font-size:18px;font-weight:500}
+.dots{display:flex;gap:6px;margin-top:4px}
+.dots i{width:22px;height:8px;border-radius:9px;background:var(--line)} .dots i.on{background:var(--grad)}
+.bubble{background:var(--card2);border-radius:16px;padding:10px 14px;font-size:14px;margin-top:14px;position:relative}
+.bubble:before{content:"";position:absolute;left:70px;top:-6px;border:6px solid transparent;border-bottom-color:var(--card2);border-top:0}
+.tip{background:rgba(200,241,105,.08);color:var(--lime);border-radius:14px;padding:10px 12px;font-size:14px;margin-top:8px}
+.tip.warn{background:rgba(255,207,112,.08);color:var(--warn)}
+/* ---------- เช็คอิน ---------- */
+#preview{width:100%;border-radius:16px;margin:12px 0;display:none}
+.timer{font-size:46px;font-weight:500;text-align:center;letter-spacing:1px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:99px;padding:8px 15px;font:300 14px "Kanit",sans-serif}
+.chip.on{background:var(--lime);color:#0f1a10;border-color:var(--lime);font-weight:500}
+/* ---------- ปฏิทิน ---------- */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.cal .h{font-size:12px;color:var(--mute)}
+.cal .d{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:14px;color:var(--mute)}
+.cal .d.done{background:var(--grad);color:#0f1a10;font-weight:500}
+.cal .d.today{outline:1.5px solid var(--lime);color:var(--ink)}
+/* ---------- ฟอร์ม ---------- */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:13px;color:var(--mute);margin:0 0 4px}
+input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;font:300 16px "Kanit",sans-serif;background:var(--card2);color:var(--ink)}
+input:focus,textarea:focus{outline:none;border-color:var(--lime)}
+.pin{font-size:28px;letter-spacing:14px;text-align:center}
+/* ---------- กราฟ ---------- */
+.seg{display:flex;background:var(--card2);border-radius:99px;padding:4px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;color:var(--mute);padding:8px;border-radius:99px;font:400 14px "Kanit",sans-serif}
+.seg button.on{background:var(--lime);color:#0f1a10}
+.delta{display:flex;gap:8px;margin-top:10px}
+.delta div{flex:1;background:var(--card2);border-radius:14px;padding:8px;text-align:center;font-size:12px;color:var(--mute)}
+.delta b{display:block;font-size:16px;color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--mute);font-weight:400} th,td{padding:8px 2px;text-align:center;border-bottom:1px solid var(--line)}
+/* ---------- รายการ ---------- */
+.item{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)} .item:last-child{border:0}
+.date{width:48px;flex:none;text-align:center;background:var(--card2);border-radius:14px;padding:6px 0}
+.date b{display:block;font-size:20px;line-height:1.1}
+.badge{font-size:12px;padding:2px 10px;border-radius:99px;white-space:nowrap}
+.b-ok{background:rgba(110,231,183,.15);color:var(--mint)} .b-bad{background:rgba(255,138,138,.15);color:var(--bad)} .b-run{background:rgba(255,207,112,.15);color:var(--warn)}
+a{color:var(--lime)}
+.trow{display:flex;align-items:center;gap:10px;padding:8px 0}
+.trow .bar{flex:1;height:8px;background:var(--line);border-radius:9px;overflow:hidden} .trow .bar i{display:block;height:100%;background:var(--grad)}
+/* ---------- ลงชื่อ / เลือกสัตว์ ---------- */
+.names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.names button{background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:16px 8px;color:var(--ink);font:400 17px "Kanit",sans-serif}
+.names button span{display:block;font-size:28px}
+.pets{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pets button{background:var(--card2);border:1.5px solid var(--line);border-radius:18px;padding:8px 4px;color:var(--ink);font:300 14px "Kanit",sans-serif}
+.pets button svg{width:100%;height:80px}
+.pets button.on{border-color:var(--lime);background:rgba(200,241,105,.08)}
+/* ---------- เมนูล่าง ---------- */
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(16,18,21,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);display:flex;padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:10}
+nav button{flex:1;border:0;background:none;color:var(--mute);font:300 12px "Kanit",sans-serif;padding:6px 0;border-radius:14px}
+nav button span{display:block;font-size:20px} nav button.on{color:var(--lime);background:var(--card)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#111;padding:12px 18px;border-radius:16px;font-size:14px;display:none;max-width:90%;z-index:30;text-align:center}
+#loading{position:fixed;inset:0;background:rgba(16,18,21,.8);display:none;align-items:center;justify-content:center;font-size:16px;z-index:20;color:var(--lime)}
+#petPop{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:26;display:none;align-items:center;justify-content:center;padding:24px}
+#petPop .card{max-width:340px;width:100%;text-align:center;animation:pop .35s cubic-bezier(.2,1.6,.4,1)} /* เด้งขึ้นมา */
+#petPop svg{width:190px;animation:wob 1.6s ease-in-out infinite;transform-origin:50% 95%}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.ring .pet{cursor:pointer}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:25;display:none;align-items:flex-end}
+#sheet .card{width:100%;max-width:520px;margin:0 auto;border-radius:24px 24px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+
+<!-- ===================== หน้าลงชื่อ ===================== -->
+<div id="login" class="hide">
+  <header><div><small>ยินดีต้อนรับ 👋</small><h1>Gym <span>Check-in</span></h1></div></header>
+  <main>
+    <div class="card" id="stepName"><h3>คุณคือใคร?</h3><div class="names" id="nameList"></div>
+      <p class="mute" style="margin-bottom:0">ไม่เจอชื่อ? ติดต่อแอดมินให้เพิ่มชื่อในระบบ</p></div>
+    <div class="card hide" id="stepPin">
+      <h3 id="pinTitle"></h3>
+      <p class="mute" id="pinHint"></p>
+      <input class="pin" id="pin1" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+      <input class="pin hide" id="pin2" type="password" inputmode="numeric" maxlength="4" placeholder="ยืนยัน" style="margin-top:10px">
+      <button class="btn" id="btnLogin" style="margin-top:14px">เข้าใช้งาน</button>
+      <button class="btn ghost small" id="btnBack" style="margin-top:8px">← เลือกชื่อใหม่</button>
+    </div>
+  </main>
+</div>
+
+<!-- ===================== เลือกสัตว์ ===================== -->
+<div id="petPick" class="hide">
+  <header><div><small>อีกนิดเดียว ✨</small><h1>เลือก<span>เพื่อนซี้</span></h1></div></header>
+  <main><div class="card">
+    <p class="mute" style="margin-top:0">น้องจะอ้วนตอนต้นเดือน และผอมลงทุกครั้งที่คุณไปฟิตเนส ไปครบ 8 ครั้ง = หุ่นปัง 💪</p>
+    <div class="pets" id="petList"></div>
+    <label style="margin-top:14px">ตั้งชื่อน้อง (ไม่บังคับ)</label><input id="petName" maxlength="20">
+    <button class="btn" id="btnPet" style="margin-top:14px">เริ่มเลย!</button>
+  </div></main>
+</div>
+
+<!-- ===================== แอปหลัก ===================== -->
+<div id="app" class="hide">
+  <header>
+    <div><small id="hello"></small><h1 id="who"></h1></div>
+    <button class="pill" id="btnMe">⚙︎</button>
+  </header>
+  <main>
+    <!-- หน้าหลัก -->
+    <section id="home" class="on">
+      <div class="card"><!-- วงแหวน + สัตว์ตรงกลาง -->
+        <div class="hero">
+          <div class="ring">
+            <svg width="172" height="172"><circle cx="86" cy="86" r="78" stroke="#2c313a" stroke-width="9" fill="none"/>
+              <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#c8f169"/><stop offset="1" stop-color="#6ee7b7"/></linearGradient></defs>
+              <circle id="ringBar" cx="86" cy="86" r="78" stroke="url(#g)" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="490" stroke-dashoffset="490" style="transition:stroke-dashoffset .8s"/></svg>
+            <div class="in"><div class="pet" id="petBox"></div><div class="cnt"><b id="mCount">0</b> <span class="mute" id="mGoal">/ 8 ครั้ง</span></div></div>
+          </div>
+          <div class="stats">
+            <div class="stat"><div class="mute">สัปดาห์นี้</div><div class="dots" id="wDots"></div></div>
+            <div class="stat"><div class="mute">เวลารวมเดือนนี้</div><div class="v" id="totalMin">0 นาที</div></div>
+            <div class="stat"><div class="mute">ต่อเนื่อง</div><div class="v" id="streak">🔥 0</div></div>
+          </div>
+        </div>
+        <div class="mute" style="text-align:center;margin-top:10px">👆 แตะน้องเพื่อฟังกำลังใจ</div>
+        <div id="tips"></div>
+      </div>
+
+      <div class="card"><!-- เช็คอิน -->
+        <div id="idleBox">
+          <button class="btn" id="btnPhoto">📷 ถ่ายรูปเพื่อเช็คอิน</button>
+          <input type="file" id="cam" accept="image/*" capture="environment" hidden>
+          <img id="preview" alt="">
+          <button class="btn hide" id="btnIn">เช็คอินเลย 💪</button>
+          <div class="hide" id="addBranchBox" style="margin-top:12px">
+            <div class="tip warn" id="branchMsg"></div>
+            <label style="margin-top:10px">ถ้าตอนนี้อยู่ฟิตเนสสาขาใหม่ ตั้งชื่อสาขาแล้วกดเพิ่ม</label>
+            <input id="branchName" placeholder="เช่น Anytime Bukit Point">
+            <button class="btn small" id="btnAddBranch" style="margin-top:8px">📍 เพิ่มสาขานี้ แล้วเช็คอิน</button>
+          </div>
+          <div class="mute" id="branchList" style="margin-top:10px;text-align:center"></div>
+        </div>
+        <div id="runBox" class="hide">
+          <div class="mute" style="text-align:center">เริ่มตอน <b id="since"></b> · <span id="runBranch"></span></div>
+          <div class="timer gtext" id="timer">0:00:00</div>
+          <div class="mute" style="text-align:center" id="minNote"></div>
+          <div class="mute" style="margin-top:14px">วันนี้เล่นอะไร (เลือกได้หลายอย่าง)</div>
+          <div class="chips" id="chips"></div>
+          <button class="btn" id="btnOut">🏁 เช็คเอาท์</button>
+        </div>
+      </div>
+
+      <div class="card"><!-- ปฏิทิน -->
+        <h3><span>📅 <span id="calTitle"></span></span><span class="mute" id="calCount"></span></h3>
+        <div class="cal" id="cal"></div>
+      </div>
+
+      <div class="card hide" id="teamCard"><!-- เฉพาะแอดมิน -->
+        <h3>👥 ทีมเดือนนี้ <span class="mute" id="teamOk"></span></h3>
+        <div id="teamList"></div>
+        <button class="btn ghost" id="btnReport" style="margin-top:12px">📋 รายงานรวม (ส่งหมอ)</button>
+        <div id="reportBox" class="hide" style="margin-top:12px">
+          <textarea id="reportTxt" rows="9" readonly></textarea>
+          <div class="grid2" style="margin-top:10px">
+            <a class="btn small" id="lineLink" target="_blank">💬 ส่ง LINE</a>
+            <button class="btn ghost small" id="btnCopy">คัดลอก</button>
+          </div>
+        </div>
+        <a class="btn ghost small" id="teamLink" target="_blank" style="margin-top:8px">👀 เปิดหน้าที่หมอเห็น</a>
+      </div>
+    </section>
+
+    <!-- ประวัติ -->
+    <section id="history"><div class="card"><h3>🗂 30 รอบล่าสุด</h3><div id="histList" class="mute">ยังไม่มีข้อมูล</div></div></section>
+
+    <!-- InBody -->
+    <section id="inbody">
+      <div class="card">
+        <h3>📈 พัฒนาการ</h3>
+        <div class="seg" id="seg"><button data-k="weight" class="on">น้ำหนัก</button><button data-k="smm">กล้ามเนื้อ</button><button data-k="pbf">ไขมัน %</button></div>
+        <div id="chart" class="mute" style="text-align:center;padding:20px 0"></div>
+        <div class="delta" id="delta"></div>
+      </div>
+      <div class="card">
+        <h3>➕ บันทึกผล InBody</h3>
+        <div class="grid2">
+          <div><label>วันที่</label><input type="date" id="ibDate"></div>
+          <div><label>น้ำหนัก (kg)</label><input type="number" step="0.1" inputmode="decimal" id="ibWeight"></div>
+          <div><label>กล้ามเนื้อ SMM (kg)</label><input type="number" step="0.1" inputmode="decimal" id="ibSmm"></div>
+          <div><label>ไขมัน PBF (%)</label><input type="number" step="0.1" inputmode="decimal" id="ibPbf"></div>
+          <div><label>BMI</label><input type="number" step="0.1" inputmode="decimal" id="ibBmi"></div>
+          <div><label>ไขมันช่องท้อง</label><input type="number" step="1" inputmode="numeric" id="ibVfl"></div>
+        </div>
+        <label style="margin-top:10px">หมายเหตุ</label><input type="text" id="ibNote">
+        <button class="btn" id="btnIb" style="margin-top:14px">บันทึก</button>
+      </div>
+      <div class="card"><h3>🗂 ประวัติ InBody</h3><div id="ibList" class="mute">ยังไม่มีข้อมูล</div></div>
+      <div class="tip">💡 แนะนำวัดเดือนละ 1 ครั้ง ในเวลาเดิม เช่น ตอนเช้าก่อนกินข้าวและก่อนเล่น ค่าจะได้เทียบกันได้</div>
+    </section>
+  </main>
+  <nav>
+    <button class="on" data-tab="home"><span>🏠</span>หน้าหลัก</button>
+    <button data-tab="history"><span>🗂</span>ประวัติ</button>
+    <button data-tab="inbody"><span>📈</span>InBody</button>
+  </nav>
+</div>
+
+<!-- ===================== หน้าหมอ (ลิงก์ลับ) ===================== -->
+<div id="teamView" class="hide">
+  <header><div><small>รายงานฟิตเนสพนักงาน</small><h1 id="tvTitle" class="gtext"></h1></div>
+    <div><button class="pill" id="tvPrev">‹ เดือนก่อน</button> <button class="pill" id="tvNext">ถัดไป ›</button></div></header>
+  <main id="tvBody"></main>
+</div>
+
+<!-- เมนูตั้งค่า -->
+<div id="sheet"><div class="card">
+  <h3 id="sheetName"></h3>
+  <button class="btn ghost" id="btnChangePet">🐾 เปลี่ยนเพื่อนซี้ / ชื่อน้อง</button>
+  <button class="btn ghost" id="btnLogout" style="margin-top:8px">🚪 ออกจากระบบ</button>
+  <button class="btn small" id="btnClose" style="margin-top:8px">ปิด</button>
+</div></div>
+
+<div id="petPop"><div class="card"><!-- ป็อบอัพน้อง -->
+  <div id="popPet"></div>
+  <div class="mute" id="popCount"></div>
+  <div class="bubble" id="petSay" style="font-size:16px"></div>
+  <button class="btn" id="btnPopClose" style="margin-top:14px">สู้ ๆ 💪</button>
+</div></div>
+<div id="toast"></div>
+<div id="loading">⏳ กำลังโหลด…</div>
+
+<script>
+// =================== ตัวแปรกลาง ===================
+let DATA = null, AUTH = null, photoData = null, timerId = null, metric = 'weight', pickName = null, pickPet = 'pig', tvOffset = 0, TVKEY = '';
+const WORKOUTS = ['คาร์ดิโอ', 'ขา', 'ก้น', 'แขน', 'อก', 'หลัง', 'ไหล่', 'หน้าท้อง', 'ยืดเหยียด'];
+const picked = new Set();                                     // ท่าที่เลือก
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const show = (id, on) => $(id).classList.toggle('hide', !on);  // โชว์/ซ่อน
+
+// =================== จำการลงชื่อไว้ในเครื่อง ===================
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('gymAuth')); } catch (e) { return null; } },
+  set(v) { try { localStorage.setItem('gymAuth', JSON.stringify(v)); } catch (e) {} },
+  clear() { try { localStorage.removeItem('gymAuth'); } catch (e) {} }
+};
+
+// =================== เรียกฝั่ง Code.gs ===================
+const API_URL = 'https://script.google.com/macros/s/AKfycbzO8gxiWt8kQ4pBbhtGvfr7LUAT-RIOqfrr6lPVsLSb0GEkFiXp9zAV9f3oO8KcLrGb8w/exec'; // หลังบ้าน (Apps Script)
+async function call(fn, ...args) {
+  const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) }); // ส่งแบบ text/plain → ไม่ติด CORS
+  const j = await r.json();                                   // คำตอบ {ok, data | error}
+  if (!j.ok) throw new Error(j.error);                        // หลังบ้านแจ้ง error → โยนให้ catch แสดง
+  return j.data;
+}
+function getPos() {                                           // ขอพิกัด GPS
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error('เครื่องนี้ไม่รองรับ GPS'));
+    navigator.geolocation.getCurrentPosition(p => res(p.coords),
+      e => rej(new Error('ขอตำแหน่งไม่ได้ — เปิด GPS และกด "อนุญาต" (' + e.message + ')')),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+}
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3500); }
+function busy(on, text) { $('loading').textContent = text || '⏳ กำลังบันทึก…'; $('loading').style.display = on ? 'flex' : 'none'; }
+const errMsg = e => String(e && e.message || e).replace('NO_BRANCH ', '');
+
+// =================== วาดสัตว์ 5 แบบ (ยิ่ง p ใกล้ 1 ยิ่งผอม) ===================
+const PETS = {
+  pig:    { label: 'หมู',     emoji: '🐷', body: '#f6a9bd', dark: '#e9849f', belly: '#fbc6d3' },
+  cat:    { label: 'แมว',     emoji: '🐱', body: '#f7b267', dark: '#e08e3c', belly: '#fde2c0' },
+  dog:    { label: 'หมา',     emoji: '🐶', body: '#e3c29b', dark: '#b88a5c', belly: '#f5e3cc' },
+  bear:   { label: 'หมี',     emoji: '🐻', body: '#b58560', dark: '#8c5f3e', belly: '#e2c2a3' },
+  rabbit: { label: 'กระต่าย', emoji: '🐰', body: '#f2eeea', dark: '#d6cdc5', belly: '#ffffff' }
+};
+function petSvg(kind, p) {
+  const P = PETS[kind] || PETS.pig;
+  const rx = 72 - 30 * p, ry = 50 - 8 * p, cy = 108, by = cy + ry; // ขนาดตัว: ไปบ่อย = ผอม
+  const B = P.body, D = P.dark;
+  let s = '<svg viewBox="0 -22 200 196">';
+  s += '<ellipse cx="100" cy="166" rx="' + (rx * 0.8) + '" ry="5" fill="#000" opacity=".35"/>';                     // เงา
+  [-0.55, -0.2, 0.2, 0.55].forEach(k => s += '<rect x="' + (100 + k * rx - 7) + '" y="' + (by - 12) + '" width="14" height="' + (176 - by) + '" rx="6" fill="' + D + '"/>'); // ขา
+  const tx = 100 + rx - 3;                                     // หาง (แต่ละตัวไม่เหมือนกัน)
+  if (kind === 'pig') s += '<path d="M' + tx + ' ' + (cy - 8) + ' q16 -8 9 -18 q-9 -4 -6 7" stroke="' + D + '" stroke-width="3.5" fill="none" stroke-linecap="round"/>';
+  if (kind === 'cat') s += '<path d="M' + tx + ' ' + (cy + 6) + ' q32 -8 22 -48" stroke="' + D + '" stroke-width="9" fill="none" stroke-linecap="round"/>';
+  if (kind === 'dog') s += '<path d="M' + tx + ' ' + (cy - 6) + ' q14 -6 16 -22" stroke="' + D + '" stroke-width="8" fill="none" stroke-linecap="round"/>';
+  if (kind === 'bear') s += '<circle cx="' + tx + '" cy="' + (cy + 6) + '" r="8" fill="' + D + '"/>';
+  if (kind === 'rabbit') s += '<circle cx="' + tx + '" cy="' + (cy + 8) + '" r="11" fill="#fff"/>';
+  s += '<ellipse cx="100" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + B + '"/>';                     // ตัว
+  s += '<ellipse cx="100" cy="' + (cy + 12) + '" rx="' + (rx * 0.55) + '" ry="' + (ry * 0.5) + '" fill="' + P.belly + '"/>'; // พุง
+  if (kind === 'pig') s += '<path d="M74 52 L66 25 L93 42 Z" fill="' + D + '"/><path d="M126 52 L134 25 L107 42 Z" fill="' + D + '"/>'; // หู
+  if (kind === 'cat') s += '<path d="M70 58 L68 22 L97 42 Z" fill="' + B + '"/><path d="M130 58 L132 22 L103 42 Z" fill="' + B + '"/><path d="M75 50 L74 31 L90 43 Z" fill="#f6a9bd"/><path d="M125 50 L126 31 L110 43 Z" fill="#f6a9bd"/>';
+  if (kind === 'bear') s += '<circle cx="72" cy="44" r="14" fill="' + B + '"/><circle cx="72" cy="44" r="7" fill="' + D + '"/><circle cx="128" cy="44" r="14" fill="' + B + '"/><circle cx="128" cy="44" r="7" fill="' + D + '"/>';
+  if (kind === 'rabbit') s += '<ellipse cx="86" cy="14" rx="10" ry="30" fill="' + B + '"/><ellipse cx="86" cy="16" rx="5" ry="21" fill="#f6b3c4"/><ellipse cx="114" cy="14" rx="10" ry="30" fill="' + B + '"/><ellipse cx="114" cy="16" rx="5" ry="21" fill="#f6b3c4"/>';
+  s += '<circle cx="100" cy="72" r="36" fill="' + B + '"/>';                                                          // หัว
+  if (kind === 'dog') s += '<ellipse cx="66" cy="74" rx="12" ry="25" fill="' + D + '" transform="rotate(18 66 74)"/><ellipse cx="134" cy="74" rx="12" ry="25" fill="' + D + '" transform="rotate(-18 134 74)"/>'; // หูตก
+  if (p >= 1) s += '<path d="M66 57 Q100 38 134 57" stroke="#c8f169" stroke-width="7" fill="none" stroke-linecap="round"/>'; // ครบเป้า: ผ้าคาดหัว
+  if (p > 0 && p < 1) s += '<path d="M139 48 q5 9 0 11 q-5 -2 0 -11" fill="#8fd3ff"/>';                              // เหงื่อ
+  s += '<ellipse cx="78" cy="84" rx="7" ry="4" fill="#f28aa5" opacity=".6"/><ellipse cx="122" cy="84" rx="7" ry="4" fill="#f28aa5" opacity=".6"/>'; // แก้ม
+  s += p >= 1 ? '<path d="M83 70 q5 -6 10 0 M107 70 q5 -6 10 0" stroke="#2b2b2b" stroke-width="3" fill="none" stroke-linecap="round"/>' // ตายิ้ม
+    : '<circle cx="88" cy="70" r="4.5" fill="#2b2b2b"/><circle cx="112" cy="70" r="4.5" fill="#2b2b2b"/><circle cx="89.6" cy="68.4" r="1.5" fill="#fff"/><circle cx="113.6" cy="68.4" r="1.5" fill="#fff"/>';
+  const mouth = '<path d="M100 89 q-4 5 -8 2 M100 89 q4 5 8 2" stroke="#5a3a2a" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
+  if (kind === 'pig') s += '<ellipse cx="100" cy="86" rx="14" ry="10" fill="' + D + '"/><ellipse cx="95" cy="86" rx="2.6" ry="3.6" fill="#b85a75"/><ellipse cx="105" cy="86" rx="2.6" ry="3.6" fill="#b85a75"/>';
+  if (kind === 'cat') s += '<path d="M96 83 L104 83 L100 88 Z" fill="#e9849f"/>' + mouth + '<path d="M68 82 L85 84 M68 90 L85 88 M132 82 L115 84 M132 90 L115 88" stroke="#7a4a2a" stroke-width="1.4" stroke-linecap="round"/>';
+  if (kind === 'dog' || kind === 'bear') s += '<ellipse cx="100" cy="89" rx="15" ry="11" fill="' + P.belly + '"/><ellipse cx="100" cy="84" rx="6" ry="4.5" fill="#3a2a22"/>' + mouth;
+  if (kind === 'rabbit') s += '<ellipse cx="100" cy="83" rx="4" ry="3" fill="#f28aa5"/>' + mouth + '<rect x="97" y="90" width="6" height="6" rx="1" fill="#fff" stroke="#d6cdc5"/>';
+  return s + '</svg>';
+}
+const petName = me => me.pet || ('น้อง' + (PETS[me.animal] || PETS.pig).label); // ชื่อน้อง (ไม่ตั้ง = น้อง+ชื่อสัตว์)
+
+// =================== เริ่มต้น: ดูว่าเปิดหน้าหมอ หรือแอปพนักงาน ===================
+busy(true, '⏳ กำลังโหลด…');
+(function () {
+  const p = Object.fromEntries(new URLSearchParams(location.search)); // อ่าน ?view=team&key=… จากลิงก์
+  if (p.view === 'team') { TVKEY = p.key; return loadTeam(); }  // ลิงก์ ?view=team&key=… = หน้าหมอ
+  AUTH = store.get();
+  if (!AUTH) return showLogin();
+  call('getDashboard', AUTH).then(enterApp).catch(() => { store.clear(); showLogin(); }); // จำไว้แต่ใช้ไม่ได้ → ลงชื่อใหม่
+})();
+
+// =================== ลงชื่อ ===================
+function showLogin() {
+  ['app', 'petPick', 'teamView'].forEach(id => show(id, false)); show('login', true);
+  show('stepName', true); show('stepPin', false);
+  call('getMembers').then(list => {
+    busy(false);
+    $('nameList').innerHTML = list.map(m => '<button data-n="' + esc(m.name) + '" data-p="' + (m.hasPin ? 1 : 0) + '"><span>' + m.emoji + '</span>' + esc(m.name) + '</button>').join('');
+  }).catch(e => { busy(false); toast('❌ ' + errMsg(e)); });
+}
+$('nameList').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  pickName = b.dataset.n; const first = b.dataset.p === '0';  // ยังไม่มี PIN = เข้าครั้งแรก
+  $('pinTitle').textContent = 'สวัสดี ' + pickName + ' 👋';
+  $('pinHint').textContent = first ? 'ครั้งแรก: ตั้ง PIN ตัวเลข 4 หลัก (จำไว้ใช้ครั้งต่อไป)' : 'ใส่ PIN 4 หลักของคุณ';
+  show('pin2', first); $('pin1').value = ''; $('pin2').value = '';
+  show('stepName', false); show('stepPin', true); $('pin1').focus();
+};
+$('btnBack').onclick = () => { show('stepPin', false); show('stepName', true); };
+$('btnLogin').onclick = async () => {
+  const pin = $('pin1').value.trim();
+  if (!/^\d{4}$/.test(pin)) return toast('PIN ต้องเป็นตัวเลข 4 หลัก');
+  if (!$('pin2').classList.contains('hide') && $('pin2').value.trim() !== pin) return toast('PIN 2 ช่องไม่ตรงกัน');
+  try {
+    busy(true, '⏳ กำลังเข้าสู่ระบบ…');
+    AUTH = { name: pickName, pin: pin };
+    const d = await call('login', AUTH);
+    store.set(AUTH);                                          // จำไว้ ครั้งหน้าไม่ต้องใส่
+    d.me.animal ? enterApp(d) : showPetPick(d);               // ยังไม่เลือกสัตว์ → ไปหน้าเลือก
+  } catch (e) { toast('❌ ' + errMsg(e)); } finally { busy(false); }
+};
+
+// =================== เลือกสัตว์ ===================
+function showPetPick(d) {
+  ['login', 'app', 'teamView'].forEach(id => show(id, false)); show('petPick', true); busy(false);
+  pickPet = (d && d.me.animal) || 'pig';
+  $('petName').value = (d && d.me.pet) || '';
+  $('petList').innerHTML = Object.keys(PETS).map(k => '<button data-k="' + k + '" class="' + (k === pickPet ? 'on' : '') + '">' + petSvg(k, 0.3) + PETS[k].label + '</button>').join('');
+  $('petName').placeholder = 'น้อง' + PETS[pickPet].label;
+}
+$('petList').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  pickPet = b.dataset.k;
+  document.querySelectorAll('#petList button').forEach(x => x.classList.toggle('on', x === b));
+  $('petName').placeholder = 'น้อง' + PETS[pickPet].label;
+};
+$('btnPet').onclick = async () => {
+  try { busy(true); enterApp(await call('setPet', AUTH, pickPet, $('petName').value)); }
+  catch (e) { toast('❌ ' + errMsg(e)); } finally { busy(false); }
+};
+
+// =================== แอปหลัก ===================
+function enterApp(d) {
+  ['login', 'petPick', 'teamView'].forEach(id => show(id, false)); show('app', true); busy(false);
+  render(d);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === b.dataset.tab));
+  window.scrollTo(0, 0);
+});
+$('btnMe').onclick = () => { $('sheetName').textContent = DATA.me.name + ' · ' + PETS[DATA.me.animal || 'pig'].emoji + ' ' + petName(DATA.me); $('sheet').style.display = 'flex'; };
+$('btnClose').onclick = () => $('sheet').style.display = 'none';
+$('btnChangePet').onclick = () => { $('sheet').style.display = 'none'; showPetPick(DATA); };
+$('btnLogout').onclick = () => { if (confirm('ออกจากระบบ?')) { store.clear(); AUTH = null; $('sheet').style.display = 'none'; busy(true); showLogin(); } };
+
+$('chips').innerHTML = WORKOUTS.map(w => '<button class="chip" data-w="' + w + '">' + w + '</button>').join('');
+$('chips').onclick = e => { const w = e.target.dataset.w; if (!w) return; picked.has(w) ? picked.delete(w) : picked.add(w); e.target.classList.toggle('on', picked.has(w)); };
+
+// ---------- ถ่ายรูป + เช็คอิน ----------
+$('btnPhoto').onclick = () => $('cam').click();
+$('cam').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (Date.now() - f.lastModified > 5 * 60 * 1000) { toast('❌ ต้องถ่ายรูปใหม่ตอนนี้'); e.target.value = ''; return; } // รูปเก่า = จากอัลบั้ม
+  try {
+    photoData = await shrinkAndStamp(f);
+    $('preview').src = photoData; $('preview').style.display = 'block';
+    show('btnIn', true); $('btnPhoto').textContent = '📷 ถ่ายใหม่'; $('btnPhoto').className = 'btn ghost';
+  } catch (err) { toast('❌ ' + err.message); }
+  e.target.value = '';
+};
+function shrinkAndStamp(file) {                               // ย่อ ≤1280px + ประทับชื่อ/วันเวลา
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const sc = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+      const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, c.width, c.height);
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, c.height - 52, c.width, 52);
+      ctx.fillStyle = '#c8f169'; ctx.font = 'bold 26px sans-serif';
+      ctx.fillText(AUTH.name + ' · ' + new Date().toLocaleString('th-TH'), 16, c.height - 17);
+      URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg', 0.75));
+    };
+    img.onerror = () => rej(new Error('อ่านรูปไม่ได้'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function doCheckIn() {
+  busy(true, '📍 กำลังเช็คตำแหน่ง…');
+  try {
+    const c = await getPos();
+    render(await call('checkIn', AUTH, c.latitude, c.longitude, photoData));
+    photoData = null; $('preview').style.display = 'none'; show('btnIn', false); show('addBranchBox', false);
+    $('btnPhoto').textContent = '📷 ถ่ายรูปเพื่อเช็คอิน'; $('btnPhoto').className = 'btn';
+    toast('✅ เช็คอินแล้ว สู้ ๆ!');
+  } catch (e) {
+    if (String(e.message || e).indexOf('NO_BRANCH') >= 0) {   // ไม่อยู่ใกล้สาขาไหน → เสนอเพิ่มสาขา
+      if (DATA && DATA.me.admin) { $('branchMsg').textContent = errMsg(e); show('addBranchBox', true); } // แอดมิน: โชว์ช่องเพิ่มสาขา
+      else toast('❌ ' + errMsg(e) + ' — ถ้าอยู่สาขาใหม่ แจ้งแอดมินให้เพิ่ม');            // พนักงาน: แค่แจ้งเตือน
+    } else toast('❌ ' + errMsg(e));
+  } finally { busy(false); }
+}
+$('btnIn').onclick = doCheckIn;
+$('btnAddBranch').onclick = async () => {
+  const name = $('branchName').value.trim(); if (!name) return toast('ตั้งชื่อสาขาก่อน');
+  if (!confirm('ตอนนี้อยู่ในฟิตเนส "' + name + '" จริงใช่ไหม?')) return;
+  try {
+    busy(true, '📍 กำลังเพิ่มสาขา…');
+    const c = await getPos();
+    render(await call('addBranch', AUTH, name, c.latitude, c.longitude));
+    $('branchName').value = ''; show('addBranchBox', false);
+    await doCheckIn();                                        // เพิ่มเสร็จ เช็คอินต่อเลย
+  } catch (e) { toast('❌ ' + errMsg(e)); busy(false); }
+};
+$('btnOut').onclick = async () => {
+  const mins = Math.floor((Date.now() - DATA.open.sinceMs) / 60000);
+  if (mins < DATA.minMinutes && !confirm('เพิ่งอยู่ ' + mins + ' นาที (ขั้นต่ำ ' + DATA.minMinutes + ') ออกตอนนี้จะไม่นับ ออกเลยไหม?')) return;
+  try {
+    busy(true, '📍 กำลังเช็คตำแหน่ง…');
+    const c = await getPos();
+    const d = await call('checkOut', AUTH, c.latitude, c.longitude, Array.from(picked).join(', '));
+    picked.clear(); document.querySelectorAll('.chip').forEach(x => x.classList.remove('on'));
+    render(d);
+    const last = d.recent[0];
+    if (last.status === 'นับ') openPetPop(); else toast('⚠️ ไม่นับ: ' + last.note); // นับ → น้องเด้งมาให้กำลังใจ
+  } catch (e) { toast('❌ ' + errMsg(e)); } finally { busy(false); }
+};
+
+// ---------- InBody ----------
+$('btnIb').onclick = async () => {
+  const o = { date: $('ibDate').value, weight: $('ibWeight').value, smm: $('ibSmm').value, pbf: $('ibPbf').value, bmi: $('ibBmi').value, vfl: $('ibVfl').value, note: $('ibNote').value };
+  if (!o.date || !o.weight) return toast('ใส่วันที่และน้ำหนักอย่างน้อย');
+  try { busy(true); render(await call('saveInBody', AUTH, o)); ['ibWeight','ibSmm','ibPbf','ibBmi','ibVfl','ibNote'].forEach(id => $(id).value = ''); toast('✅ บันทึก InBody แล้ว'); }
+  catch (e) { toast('❌ ' + errMsg(e)); } finally { busy(false); }
+};
+$('seg').onclick = e => { const k = e.target.dataset.k; if (!k) return; metric = k; document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.k === k)); drawChart(); };
+function drawChart() {
+  const pts = (DATA ? DATA.inbody : []).filter(r => r[metric] !== '' && r[metric] != null);
+  const unit = { weight: 'kg', smm: 'kg', pbf: '%' }[metric];
+  if (pts.length < 2) {
+    $('chart').innerHTML = pts.length ? 'ครั้งล่าสุด <b style=color:#c8f169;font-size:24px>' + esc(pts[0][metric]) + ' ' + unit + '</b><br>บันทึกอีก 1 ครั้งจะเห็นเส้นกราฟ 📈'
+      : '📈<br>ยังไม่มีข้อมูล InBody<br>บันทึกด้านล่างได้เลย ครบ 2 ครั้งจะเห็นเส้นกราฟ';
+    $('delta').innerHTML = ''; return;
+  }
+  const W = 320, H = 150, P = 24, vals = pts.map(p => Number(p[metric]));
+  let min = Math.min(...vals), max = Math.max(...vals); if (max === min) { max += 1; min -= 1; }
+  const x = i => P + i * (W - 2 * P) / (pts.length - 1), y = v => H - P - (v - min) * (H - 2 * P) / (max - min);
+  const line = vals.map((v, i) => x(i) + ',' + y(v)).join(' ');
+  $('chart').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%"><defs><linearGradient id="fa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8f169" stop-opacity=".35"/><stop offset="1" stop-color="#c8f169" stop-opacity="0"/></linearGradient></defs>' +
+    '<polygon points="' + P + ',' + (H - P) + ' ' + line + ' ' + x(vals.length - 1) + ',' + (H - P) + '" fill="url(#fa)"/>' +
+    '<polyline points="' + line + '" fill="none" stroke="#c8f169" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+    vals.map((v, i) => '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="4" fill="#101215" stroke="#c8f169" stroke-width="2"/><text x="' + x(i) + '" y="' + (y(v) - 9) + '" fill="#f1f3f5" font-size="10" text-anchor="middle">' + v + '</text><text x="' + x(i) + '" y="' + (H - 6) + '" fill="#8d96a3" font-size="9" text-anchor="middle">' + esc(pts[i].date) + '</text>').join('') + '</svg>';
+  const f = pts[0], l = pts[pts.length - 1];
+  const diff = k => (f[k] === '' || l[k] === '' || f[k] == null || l[k] == null) ? '-' : ((l[k] - f[k] > 0 ? '+' : '') + (l[k] - f[k]).toFixed(1));
+  $('delta').innerHTML = '<div>น้ำหนัก<b>' + diff('weight') + '</b>kg</div><div>กล้ามเนื้อ<b>' + diff('smm') + '</b>kg</div><div>ไขมัน<b>' + diff('pbf') + '</b>%</div>';
+}
+
+// ---------- รายงานรวม (แอดมิน) ----------
+$('btnReport').onclick = async () => {
+  try {
+    busy(true, '📊 กำลังทำรายงาน…');
+    const text = await call('getReport', AUTH);
+    $('reportTxt').value = text;
+    $('lineLink').href = 'https://line.me/R/share?text=' + encodeURIComponent(text);
+    show('reportBox', true);
+  } catch (e) { toast('❌ ' + errMsg(e)); } finally { busy(false); }
+};
+$('btnCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('reportTxt').value); } catch (e) { $('reportTxt').select(); document.execCommand('copy'); }
+  toast('✅ คัดลอกแล้ว');
+};
+
+// ---------- คำพูดของน้อง ----------
+function petSays(me, count, goal, weekBehind, lv) {              // ข้อความให้กำลังใจทีละขั้น 0/8 → 8/8
+  const N = petName(me), E = PETS[me.animal || 'pig'].emoji;
+  const step = Math.min(8, Math.round(count / goal * 8));     // เทียบเป็นขั้น 0–8 (เผื่อเปลี่ยนเป้าทีหลัง)
+  const msg = [
+    'เดือนใหม่แล้ว พา' + N + 'ไปยิมกันเถอะ 💪',               // 0/8
+    'ครั้งแรกของเดือน! เริ่มแล้วคือชนะไปครึ่งนึง ' + E,       // 1/8
+    'สองครั้งแล้ว ' + N + 'เริ่มเบาตัว 🌱',                    // 2/8
+    'สามแล้ว! เหงื่อเริ่มมา ไปต่ออย่าหยุด 💦',                // 3/8
+    'ครึ่งทางแล้ว เอวเริ่มมา 😆',                             // 4/8
+    'ห้าครั้ง! ' + N + 'ใส่กางเกงตัวเก่าได้แล้ว 👖',          // 5/8
+    'หกแล้ว อีกนิดเดียว เห็นเส้นชัยแล้ว 🏁',                  // 6/8
+    'อีกครั้งเดียว! ' + N + 'จะหุ่นดีแล้ว 🔥',                 // 7/8
+    N + 'หุ่นปังแล้ว! ขอบคุณที่พาไปยิมนะ 💪✨'                // 8/8 ครบเป้า
+  ][step];
+  if (lv && lv.idle != null && lv.idle > 7) return 'หายไปนานเลย ' + N + 'เริ่มอ้วนแล้ว 🥺 (ไม่ได้ไป ' + lv.idle + ' วัน)'; // หยุดไปนาน
+  if (lv && lv.level >= 8 && count < goal) return 'ฟิตต่อเนื่อง! ' + N + 'หุ่นดีมาหลายสัปดาห์แล้ว 💪'; // ผอมค้างมาจากเดือนก่อน
+  if (count < goal && weekBehind && [4, 5, 6, 0].indexOf(new Date().getDay()) >= 0) return 'สัปดาห์นี้ยังไม่ครบนะ ' + N + 'รออยู่ 🥺'; // พฤ.–อา. ยังไม่ครบสัปดาห์ → เตือนก่อน
+  return msg;
+}
+
+// ---------- ป็อบอัพน้อง (แตะน้อง / ฉลองหลังเช็คเอาท์) ----------
+function openPetPop() {
+  const m = DATA.month;
+  $('popPet').innerHTML = petSvg(DATA.me.animal || 'pig', DATA.petLv.level / 8); // น้องตัวใหญ่
+  $('popCount').textContent = petName(DATA.me) + ' · เดือนนี้ ' + m.count + '/' + m.goal + ' ครั้ง';
+  $('petSay').textContent = petSays(DATA.me, m.count, m.goal, DATA.week.count < DATA.week.goal, DATA.petLv);
+  $('petPop').style.display = 'flex';
+}
+$('petBox').onclick = openPetPop;                             // แตะน้องกลางวงแหวน
+$('btnPopClose').onclick = () => $('petPop').style.display = 'none';
+$('petPop').onclick = e => { if (e.target.id === 'petPop') $('petPop').style.display = 'none'; }; // แตะพื้นหลังก็ปิด
+
+// ---------- วาดหน้าจอทั้งหมด ----------
+function render(d) {
+  DATA = d;
+  const h = new Date().getHours();
+  $('hello').textContent = (h < 12 ? 'อรุณสวัสดิ์ ☀️' : h < 17 ? 'สวัสดีตอนบ่าย 👋' : 'สวัสดีตอนเย็น 🌙');
+  $('who').innerHTML = esc(d.me.name) + ' ' + PETS[d.me.animal || 'pig'].emoji;
+  const m = d.month, w = d.week, p = Math.min(1, m.count / m.goal);
+  $('petBox').innerHTML = petSvg(d.me.animal || 'pig', d.petLv.level / 8);     // สัตว์กลางวงแหวน
+  $('mCount').textContent = m.count; $('mGoal').textContent = '/ ' + m.goal + ' ครั้ง';
+  $('ringBar').style.strokeDashoffset = 490 * (1 - p);        // 490 ≈ เส้นรอบวง r=78
+  $('wDots').innerHTML = Array.from({ length: w.goal }, (_, i) => '<i class="' + (i < w.count ? 'on' : '') + '"></i>').join('');
+  $('totalMin').textContent = m.totalMin + ' นาที';
+  $('streak').textContent = d.streak.months > 0 ? '🔥 ' + d.streak.months + ' เดือน' : '🔥 ' + d.streak.weeks + ' สัปดาห์';
+  const tips = [];
+  if (w.count < w.goal) tips.push('<div class="tip warn">สัปดาห์นี้ยังขาด ' + (w.goal - w.count) + ' ครั้ง</div>');
+  tips.push(m.count < m.goal ? '<div class="tip">เหลือ ' + m.daysLeft + ' วัน ต้องไปอีก ' + (m.goal - m.count) + ' ครั้ง</div>' : '<div class="tip">🎉 ครบเป้าเดือนนี้แล้ว</div>');
+  $('tips').innerHTML = tips.join('');
+
+  // เช็คอิน / กำลังเล่น
+  show('idleBox', !d.open); show('runBox', !!d.open);
+  $('branchList').textContent = d.branches.length ? '📍 สาขาในระบบ: ' + d.branches.join(' · ') : '📍 ยังไม่มีสาขา — ไปถึงฟิตเนสแล้วกดเช็คอิน ระบบจะให้เพิ่มสาขา';
+  clearInterval(timerId);
+  if (d.open) {
+    $('since').textContent = d.open.since; $('runBranch').textContent = d.open.branch;
+    const tick = () => {
+      const s = Math.floor((Date.now() - d.open.sinceMs) / 1000);
+      $('timer').textContent = Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      const left = d.minMinutes - Math.floor(s / 60);
+      $('minNote').textContent = left > 0 ? 'อีก ' + left + ' นาทีถึงจะนับ' : '✅ ครบเวลาขั้นต่ำแล้ว';
+    };
+    tick(); timerId = setInterval(tick, 1000);
+  }
+
+  // ปฏิทิน
+  $('calTitle').textContent = m.name; $('calCount').textContent = 'ไปแล้ว ' + m.count + ' วัน';
+  const done = new Set(d.cal.done);
+  let cal = ['จ','อ','พ','พฤ','ศ','ส','อา'].map(x => '<div class="h">' + x + '</div>').join('') + '<div></div>'.repeat(d.cal.firstDow);
+  for (let i = 1; i <= d.cal.days; i++) cal += '<div class="d' + (done.has(i) ? ' done' : '') + (i === d.cal.today ? ' today' : '') + '">' + i + '</div>';
+  $('cal').innerHTML = cal;
+
+  // ทีม (แอดมิน)
+  show('teamCard', !!d.team);
+  if (d.team) {
+    $('teamOk').textContent = 'ครบเป้า ' + d.team.filter(t => t.count >= t.goal).length + '/' + d.team.length;
+    $('teamList').innerHTML = d.team.map(t => '<div class="trow"><span style="width:96px">' + t.emoji + ' ' + esc(t.name) + '</span><div class="bar"><i style="width:' + Math.min(100, t.count / t.goal * 100) + '%"></i></div><span class="mute">' + t.count + '/' + t.goal + '</span></div>').join('');
+    $('teamLink').href = d.teamUrl;
+  }
+
+  // ประวัติ
+  const cls = { 'นับ': 'b-ok', 'ไม่นับ': 'b-bad', 'กำลังเล่น': 'b-run' };
+  $('histList').innerHTML = d.recent.length ? d.recent.map(r =>
+    '<div class="item"><div class="date"><b>' + r.day + '</b><span class="mute">' + esc(r.mon) + '</span></div><div style="flex:1">' +
+    '<div style="display:flex;justify-content:space-between;gap:6px"><span>' + esc(r.inT) + ' → ' + esc(r.outT) + ' · ' + esc(r.min) + ' นาที</span><span class="badge ' + (cls[r.status] || '') + '">' + esc(r.status) + '</span></div>' +
+    '<div class="mute">📍 ' + esc(r.branch) + (r.workout ? ' · 🏋️ ' + esc(r.workout) : '') + '</div>' +
+    (r.note ? '<div class="mute">' + esc(r.note) + '</div>' : '') +
+    (r.photo ? '<a href="' + esc(r.photo) + '" target="_blank" style="font-size:13px">ดูรูป →</a>' : '') + '</div></div>').join('') : 'ยังไม่มีข้อมูล';
+
+  // InBody
+  $('ibList').innerHTML = d.inbody.length ? '<table><tr><th>วันที่</th><th>นน.</th><th>SMM</th><th>PBF%</th><th>BMI</th><th>VFL</th></tr>' +
+    d.inbody.slice().reverse().map(r => '<tr><td>' + [r.date, r.weight, r.smm, r.pbf, r.bmi, r.vfl].map(esc).join('</td><td>') + '</td></tr>').join('') + '</table>' : 'ยังไม่มีข้อมูล';
+  drawChart();
+}
+
+// =================== หน้าหมอ ===================
+function loadTeam() {
+  ['login', 'petPick', 'app'].forEach(id => show(id, false)); show('teamView', true);
+  busy(true, '⏳ กำลังโหลด…');
+  call('getTeamPublic', TVKEY, tvOffset).then(t => {
+    busy(false);
+    $('tvTitle').textContent = t.title;
+    $('tvNext').style.visibility = t.offset < 0 ? 'visible' : 'hidden'; // เดือนปัจจุบันไม่มีปุ่มถัดไป
+    const ok = t.team.filter(x => x.count >= x.goal).length;
+    $('tvBody').innerHTML = '<div class="tip" style="margin-bottom:14px">ครบเป้า ' + ok + '/' + t.team.length + ' คน</div>' +
+      t.team.slice().sort((a, b) => b.count - a.count).map(x =>
+        '<div class="card"><div style="display:flex;align-items:center;gap:12px"><div style="width:70px">' + petSvg(x.animal, (x.lv == null ? 0 : x.lv) / 8) + '</div>' +
+        '<div style="flex:1"><b style="font-size:18px">' + esc(x.name) + '</b> <span class="badge ' + (x.count >= x.goal ? 'b-ok' : 'b-bad') + '">' + x.count + '/' + x.goal + (x.count >= x.goal ? ' ครบ' : ' ขาด ' + (x.goal - x.count)) + '</span>' +
+        '<div class="mute">' + (x.count ? 'เฉลี่ย ' + x.avg + ' นาที/ครั้ง' : 'เดือนนี้ยังไม่ได้ไป') + '</div></div></div>' +
+        (x.list.length ? x.list.map(s => '<div class="item"><div class="date"><b>' + s.d + '</b><span class="mute">' + esc(t.monthMap) + '</span></div><div style="flex:1">' +
+          '<div>' + esc(s.inT) + ' → ' + esc(s.outT) + ' · ' + s.min + ' นาที</div><div class="mute">📍 ' + esc(s.branch) + (s.workout ? ' · 🏋️ ' + esc(s.workout) : '') + '</div>' +
+          (s.photo ? '<a href="' + esc(s.photo) + '" target="_blank" style="font-size:13px">ดูรูป →</a>' : '') + '</div></div>').join('') : '') + '</div>').join('');
+  }).catch(e => { busy(false); $('tvBody').innerHTML = '<div class="card">❌ ' + esc(errMsg(e)) + '</div>'; });
+}
+$('tvPrev').onclick = () => { tvOffset--; loadTeam(); };
+$('tvNext').onclick = () => { if (tvOffset < 0) { tvOffset++; loadTeam(); } };
+
+$('ibDate').value = new Date().toLocaleDateString('sv-SE');
+</script>
+</body>
+</html>
