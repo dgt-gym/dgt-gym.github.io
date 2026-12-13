@@ -120,6 +120,7 @@ nav button span{display:block;font-size:20px} nav button.on{color:var(--lime);ba
 .sumt{width:100%;border-collapse:collapse;font-size:15px}.sumt td,.sumt th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:center}.sumt td:first-child,.sumt th:first-child{text-align:left}.red{color:#ff6b6b;font-weight:600}.grn{color:var(--ok);font-weight:600}
 .ibt{width:100%;font-size:12px;margin-top:8px;border-collapse:collapse}.ibt td,.ibt th{padding:3px 4px;text-align:center;border-bottom:1px solid var(--line)}
 #btnMe,#tvTheme{font-size:24px;width:48px;height:48px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%} /* ปุ่มตั้งค่าใหญ่ขึ้น */
+.pin::placeholder{letter-spacing:normal;font-size:15px} /* ข้อความในช่อง PIN ไม่ห่างเกิน */
 .themes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 14px}
 .themes button{border:2px solid var(--line);background:var(--card2);color:var(--ink);border-radius:14px;padding:8px 2px;font:300 12px "Kanit",sans-serif}
 .themes button i{display:block;height:26px;border-radius:9px;margin-bottom:5px}
@@ -278,6 +279,13 @@ nav button span{display:block;font-size:20px} nav button.on{color:var(--lime);ba
   <div class="mute" style="font-size:14px">🎨 ธีม</div>
   <div class="themes" id="themeList"></div>
   <button class="btn ghost" id="btnChangePet">🐾 เปลี่ยนเพื่อนซี้ / ชื่อน้อง</button>
+  <button class="btn ghost" id="btnPin" style="margin-top:8px">🔑 เปลี่ยน PIN</button>
+  <div id="pinBox" class="hide" style="margin-top:10px"><!-- ฟอร์มเปลี่ยน PIN -->
+    <input class="pin" id="pinOld" type="password" inputmode="numeric" maxlength="4" placeholder="PIN เดิม">
+    <input class="pin" id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="PIN ใหม่" style="margin-top:8px">
+    <input class="pin" id="pinNew2" type="password" inputmode="numeric" maxlength="4" placeholder="ยืนยัน PIN ใหม่" style="margin-top:8px">
+    <button class="btn small" id="btnPinSave" style="margin-top:8px">บันทึก PIN ใหม่</button>
+  </div>
   <button class="btn ghost" id="btnLogout" style="margin-top:8px">🚪 ออกจากระบบ</button>
   <button class="btn small" id="btnClose" style="margin-top:8px">ปิด</button>
 </div></div>
@@ -386,7 +394,7 @@ const petName = me => me.pet || ('น้อง' + (PETS[me.animal] || PETS.pig).
 busy(true, '⏳ กำลังโหลด…');
 (function () {
   const p = Object.fromEntries(new URLSearchParams(location.search)); // อ่าน ?view=team&key=… จากลิงก์
-  if (p.view === 'team') { TVKEY = p.key; return loadTeam(); }  // ลิงก์ ?view=team&key=… = หน้าหมอ
+  // ลิงก์หน้าหมอแบบเก่า (?view=team&key=…) ปิดแล้ว → ทุกคนเข้าด้วยชื่อ + PIN
   AUTH = store.get();
   if (!AUTH) return showLogin();
   call('getDashboard', AUTH).then(enterApp).catch(() => { store.clear(); showLogin(); }); // จำไว้แต่ใช้ไม่ได้ → ลงชื่อใหม่
@@ -403,7 +411,8 @@ function showLogin() {
 }
 $('nameList').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  pickName = b.dataset.n; const first = b.dataset.p === '0';  // ยังไม่มี PIN = เข้าครั้งแรก
+  if (b.dataset.p === '0') return toast('ยังไม่มี PIN — ติดต่อแอดมินเพื่อขอ PIN เริ่มต้น'); // แอดมินต้องตั้ง PIN แรกให้ในชีต
+  pickName = b.dataset.n; const first = false;
   $('pinTitle').textContent = 'สวัสดี ' + pickName + ' 👋';
   $('pinHint').textContent = first ? 'ครั้งแรก: ตั้ง PIN ตัวเลข 4 หลัก (จำไว้ใช้ครั้งต่อไป)' : 'ใส่ PIN 4 หลักของคุณ';
   show('pin2', first); $('pin1').value = ''; $('pin2').value = '';
@@ -454,7 +463,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === b.dataset.tab));
   window.scrollTo(0, 0);
 });
-$('btnMe').onclick = () => { show('btnChangePet', true); show('btnLogout', true); $('sheetName').textContent = DATA.me.name + ' · ' + PETS[DATA.me.animal || 'pig'].emoji + ' ' + petName(DATA.me); $('sheet').style.display = 'flex'; };
+$('btnMe').onclick = () => { show('btnChangePet', true); show('btnLogout', true); show('btnPin', true); show('pinBox', false); $('sheetName').textContent = DATA.me.name + ' · ' + PETS[DATA.me.animal || 'pig'].emoji + ' ' + petName(DATA.me); $('sheet').style.display = 'flex'; };
 $('themeList').onclick = e => {                                 // กดเลือกธีม → เปลี่ยนทันที + บันทึกในบัญชี
   const b = e.target.closest('button'); if (!b) return;
   applyTheme(b.dataset.t);
@@ -463,10 +472,21 @@ $('themeList').onclick = e => {                                 // กดเล�
 };
 $('tvTheme').onclick = () => {                                   // หน้ารายงาน: เปิดเมนูตั้งค่า (ธีม + ออกจากระบบ)
   $('sheetName').textContent = '⚙︎ ตั้งค่า' + (DATA && DATA.me ? ' · ' + DATA.me.name : '');
-  show('btnChangePet', false); show('btnLogout', !!AUTH);       // หน้ารายงาน: ธีม + ออกจากระบบ
+  show('btnChangePet', false); show('btnLogout', !!AUTH); show('btnPin', !!AUTH); show('pinBox', false);       // หน้ารายงาน: ธีม + ออกจากระบบ
   $('sheet').style.display = 'flex';
 };
 $('btnClose').onclick = () => $('sheet').style.display = 'none';
+$('btnPin').onclick = () => { $('pinOld').value = $('pinNew').value = $('pinNew2').value = ''; show('pinBox', $('pinBox').classList.contains('hide')); };
+$('btnPinSave').onclick = async () => {                          // เปลี่ยน PIN: ต้องใส่ PIN เดิมให้ถูก
+  const o = $('pinOld').value.trim(), n = $('pinNew').value.trim();
+  if (!/^\d{4}$/.test(n)) return toast('PIN ใหม่ต้องเป็นตัวเลข 4 หลัก');
+  if (n !== $('pinNew2').value.trim()) return toast('PIN ใหม่ 2 ช่องไม่ตรงกัน');
+  try {
+    busy(true); await call('changePin', AUTH, o, n);
+    AUTH.pin = n; store.set(AUTH);                               // จำ PIN ใหม่ในเครื่อง
+    show('pinBox', false); $('sheet').style.display = 'none'; toast('✅ เปลี่ยน PIN แล้ว');
+  } catch (e) { toast('❌ ' + errMsg(e)); } finally { busy(false); }
+};
 $('btnChangePet').onclick = () => { $('sheet').style.display = 'none'; showPetPick(DATA); };
 $('btnLogout').onclick = () => { if (confirm('ออกจากระบบ?')) { store.clear(); AUTH = null; DATA = null; $('sheet').style.display = 'none'; busy(true); showLogin(); } };
 
@@ -686,7 +706,7 @@ function loadTeam() {
   ['login', 'petPick', 'app'].forEach(id => show(id, false)); show('teamView', true);
   busy(true, '⏳ กำลังโหลด…');
   show('tvBack', !!(AUTH && DATA && !DATA.me.viewer)); show('tvOut', false); show('tvReport', !!(AUTH && DATA && DATA.me.admin)); // แอดมินมีปุ่มกลับ หมอมีปุ่มออก
-  (AUTH && !TVKEY ? call('getTeam', AUTH, tvOffset) : call('getTeamPublic', TVKEY, tvOffset)).then(t => {
+  call('getTeam', AUTH, tvOffset).then(t => {
     busy(false);
     $('tvTitle').textContent = t.title;
     $('tvNext').style.visibility = t.offset < 0 ? 'visible' : 'hidden'; // เดือนปัจจุบันไม่มีปุ่มถัดไป
