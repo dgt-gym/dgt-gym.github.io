@@ -140,8 +140,8 @@ nav button span{display:block;font-size:20px} nav button.on{color:var(--lime);ba
     <div class="card hide" id="stepPin">
       <h3 id="pinTitle"></h3>
       <p class="mute" id="pinHint"></p>
-      <input class="pin" id="pin1" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
-      <input class="pin hide" id="pin2" type="password" inputmode="numeric" maxlength="4" placeholder="ยืนยัน" style="margin-top:10px">
+      <input class="pin" id="pin1" type="password" inputmode="numeric" maxlength="6" placeholder="••••">
+      <input class="pin hide" id="pin2" type="password" inputmode="numeric" maxlength="6" placeholder="ยืนยัน" style="margin-top:10px">
       <button class="btn" id="btnLogin" style="margin-top:14px">เข้าใช้งาน</button>
       <button class="btn ghost small" id="btnBack" style="margin-top:8px">← เลือกชื่อใหม่</button>
     </div>
@@ -281,9 +281,9 @@ nav button span{display:block;font-size:20px} nav button.on{color:var(--lime);ba
   <button class="btn ghost" id="btnChangePet">🐾 เปลี่ยนเพื่อนซี้ / ชื่อน้อง</button>
   <button class="btn ghost" id="btnPin" style="margin-top:8px">🔑 เปลี่ยน PIN</button>
   <div id="pinBox" class="hide" style="margin-top:10px"><!-- ฟอร์มเปลี่ยน PIN -->
-    <input class="pin" id="pinOld" type="password" inputmode="numeric" maxlength="4" placeholder="PIN เดิม">
-    <input class="pin" id="pinNew" type="password" inputmode="numeric" maxlength="4" placeholder="PIN ใหม่" style="margin-top:8px">
-    <input class="pin" id="pinNew2" type="password" inputmode="numeric" maxlength="4" placeholder="ยืนยัน PIN ใหม่" style="margin-top:8px">
+    <input class="pin" id="pinOld" type="password" inputmode="numeric" maxlength="6" placeholder="PIN เดิม">
+    <input class="pin" id="pinNew" type="password" inputmode="numeric" maxlength="6" placeholder="PIN ใหม่" style="margin-top:8px">
+    <input class="pin" id="pinNew2" type="password" inputmode="numeric" maxlength="6" placeholder="ยืนยัน PIN ใหม่" style="margin-top:8px">
     <button class="btn small" id="btnPinSave" style="margin-top:8px">บันทึก PIN ใหม่</button>
   </div>
   <button class="btn ghost" id="btnLogout" style="margin-top:8px">🚪 ออกจากระบบ</button>
@@ -414,20 +414,21 @@ $('nameList').onclick = e => {
   if (b.dataset.p === '0') return toast('ยังไม่มี PIN — ติดต่อแอดมินเพื่อขอ PIN เริ่มต้น'); // แอดมินต้องตั้ง PIN แรกให้ในชีต
   pickName = b.dataset.n; const first = false;
   $('pinTitle').textContent = 'สวัสดี ' + pickName + ' 👋';
-  $('pinHint').textContent = first ? 'ครั้งแรก: ตั้ง PIN ตัวเลข 4 หลัก (จำไว้ใช้ครั้งต่อไป)' : 'ใส่ PIN 4 หลักของคุณ';
+  $('pinHint').textContent = first ? 'ครั้งแรก: ตั้ง PIN ตัวเลข 4 หลัก (จำไว้ใช้ครั้งต่อไป)' : 'ใส่ PIN ของคุณ';
   show('pin2', first); $('pin1').value = ''; $('pin2').value = '';
   show('stepName', false); show('stepPin', true); $('pin1').focus();
 };
 $('btnBack').onclick = () => { show('stepPin', false); show('stepName', true); };
 $('btnLogin').onclick = async () => {
   const pin = $('pin1').value.trim();
-  if (!/^\d{4}$/.test(pin)) return toast('PIN ต้องเป็นตัวเลข 4 หลัก');
+  if (!/^\d{4,6}$/.test(pin)) return toast('PIN ต้องเป็นตัวเลข 4–6 หลัก');
   if (!$('pin2').classList.contains('hide') && $('pin2').value.trim() !== pin) return toast('PIN 2 ช่องไม่ตรงกัน');
   try {
     busy(true, '⏳ กำลังเข้าสู่ระบบ…');
     AUTH = { name: pickName, pin: pin };
     const d = await call('login', AUTH);
     store.set(AUTH);                                          // จำไว้ ครั้งหน้าไม่ต้องใส่
+    if (d.mustChange) return forcePinChange();                  // ยังใช้ PIN เริ่มต้น → บังคับเปลี่ยนก่อน
     (d.me.animal || d.me.viewer) ? enterApp(d) : showPetPick(d);               // ยังไม่เลือกสัตว์ → ไปหน้าเลือก
   } catch (e) { toast('❌ ' + errMsg(e)); } finally { busy(false); }
 };
@@ -476,15 +477,29 @@ $('tvTheme').onclick = () => {                                   // หน้า
   $('sheet').style.display = 'flex';
 };
 $('btnClose').onclick = () => $('sheet').style.display = 'none';
+let FORCE_PIN = false;
+function forcePinChange() {                                      // หน้าบังคับเปลี่ยน PIN (ปิดไม่ได้จนกว่าจะเปลี่ยน)
+  FORCE_PIN = true; busy(false);
+  $('sheetName').textContent = '🔑 ตั้ง PIN ใหม่ของคุณก่อนใช้งาน (4–6 หลัก)';
+  ['btnChangePet', 'btnPin', 'btnLogout', 'btnClose'].forEach(id => show(id, false));
+  show('pinBox', true); show('pinOld', false);
+  $('pinOld').value = AUTH.pin; $('pinNew').value = $('pinNew2').value = '';
+  $('sheet').style.display = 'flex';
+}
 $('btnPin').onclick = () => { $('pinOld').value = $('pinNew').value = $('pinNew2').value = ''; show('pinBox', $('pinBox').classList.contains('hide')); };
 $('btnPinSave').onclick = async () => {                          // เปลี่ยน PIN: ต้องใส่ PIN เดิมให้ถูก
   const o = $('pinOld').value.trim(), n = $('pinNew').value.trim();
-  if (!/^\d{4}$/.test(n)) return toast('PIN ใหม่ต้องเป็นตัวเลข 4 หลัก');
+  if (!/^\d{4,6}$/.test(n)) return toast('PIN ใหม่ต้องเป็นตัวเลข 4–6 หลัก');
   if (n !== $('pinNew2').value.trim()) return toast('PIN ใหม่ 2 ช่องไม่ตรงกัน');
   try {
     busy(true); await call('changePin', AUTH, o, n);
     AUTH.pin = n; store.set(AUTH);                               // จำ PIN ใหม่ในเครื่อง
     show('pinBox', false); $('sheet').style.display = 'none'; toast('✅ เปลี่ยน PIN แล้ว');
+    if (FORCE_PIN) {                                             // เพิ่งเปลี่ยนจาก PIN เริ่มต้น → เข้าแอปต่อ
+      FORCE_PIN = false; show('pinOld', true); show('btnClose', true);
+      const d = await call('getDashboard', AUTH);
+      (d.me.animal || d.me.viewer) ? enterApp(d) : showPetPick(d);
+    }
   } catch (e) { toast('❌ ' + errMsg(e)); } finally { busy(false); }
 };
 $('btnChangePet').onclick = () => { $('sheet').style.display = 'none'; showPetPick(DATA); };
