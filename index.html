@@ -435,7 +435,7 @@ function showLogin() {
   show('stepName', true); show('stepPin', false);
   call('getMembers').then(list => {
     busy(false);
-    $('nameList').innerHTML = list.map(m => '<button data-n="' + esc(m.name) + '" data-p="' + (m.hasPin ? 1 : 0) + '"><span>' + m.emoji + '</span>' + esc(m.name) + '</button>').join('');
+    $('nameList').innerHTML = list.filter(m => m.name !== 'พนักงานทดลอง').map(m => '<button data-n="' + esc(m.name) + '" data-p="' + (m.hasPin ? 1 : 0) + '"><span>' + m.emoji + '</span>' + esc(m.name) + '</button>').join('');
   }).catch(e => { busy(false); toast('❌ ' + errMsg(e)); });
 }
 $('nameList').onclick = e => {
