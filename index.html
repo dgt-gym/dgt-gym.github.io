@@ -208,6 +208,7 @@ nav button span{display:block;font-size:20px} nav button.on{color:var(--lime);ba
           <div class="mute" style="text-align:center" id="minNote"></div>
           <div class="mute" style="margin-top:14px">วันนี้เล่นอะไร (เลือกได้หลายอย่าง)</div>
           <div class="chips" id="chips"></div>
+          <button class="btn ghost small hide" id="btnSkip" style="margin-bottom:8px">⏩ ข้ามเวลา 45 นาที (โหมดตัวอย่าง)</button>
           <button class="btn" id="btnOut">🏁 เช็คเอาท์</button>
         </div>
       </div>
@@ -327,13 +328,57 @@ const store = {
 // =================== เรียกฝั่ง Code.gs ===================
 const API_URL = 'https://script.google.com/macros/s/AKfycbzO8gxiWt8kQ4pBbhtGvfr7LUAT-RIOqfrr6lPVsLSb0GEkFiXp9zAV9f3oO8KcLrGb8w/exec'; // หลังบ้าน (Apps Script)
 let DEMO = false;                                              // โหมดตัวอย่าง: ไม่ต่อหลังบ้านเลย
-function demoData() {                                         // ข้อมูลสมมติของ "พนักงานทดลอง"
+const DEMO_MIN = 45;                                           // เวลาขั้นต่ำในโหมดตัวอย่าง (ให้ตรงกับ Settings)
+let DEMO_STATE = { open: null, extra: null };                  // รอบที่ลองเช็คอินในโหมดตัวอย่าง (อยู่ในเครื่องเท่านั้น)
+const DEMO_BRANCHES = [['Anytime Bukit Point', 12.9084386, 100.8968382], ['Anytime Again Pattaya', 12.952085, 100.8891592]];
+function distM(a1, o1, a2, o2) {                               // ระยะห่าง 2 จุด (เมตร)
+  const R = 6371000, r = x => x * Math.PI / 180, dA = r(a2 - a1), dO = r(o2 - o1);
+  const h = Math.sin(dA / 2) ** 2 + Math.cos(r(a1)) * Math.cos(r(a2)) * Math.sin(dO / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)));
+}
+function demoCall(fn, args) {                                  // จำลองหลังบ้านในโหมดตัวอย่าง (ไม่บันทึกจริง)
+  if (fn === 'getDashboard') return demoData();
+  if (fn === 'getPhoto' && String(args[1]).indexOf('data:') === 0) return args[1]; // รูปที่เพิ่งถ่ายในโหมดตัวอย่าง
+  if (fn === 'checkIn') {
+    const [, lat, lng, photo] = args;
+    let near = DEMO_BRANCHES[0][0], txt = 'ไม่ได้เปิดตำแหน่ง';
+    if (lat != null) {
+      const ds = DEMO_BRANCHES.map(b => [b[0], distM(lat, lng, b[1], b[2])]).sort((x, y) => x[1] - y[1]);
+      near = ds[0][0];
+      txt = ds[0][1] <= 200 ? 'อยู่ในยิม ✅ (' + ds[0][1] + ' ม.)' : 'ห่างยิม ' + ds[0][1].toLocaleString() + ' ม. — ของจริงจะเช็คอินไม่ได้';
+    }
+    const now = new Date();
+    DEMO_STATE.open = { since: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), sinceMs: now.getTime(), branch: near + ' · ' + txt, photo: photo, near: near };
+    return demoData();
+  }
+  if (fn === 'checkOut') {
+    const o = DEMO_STATE.open; if (!o) throw new Error('ยังไม่ได้เช็คอิน');
+    const now = new Date(), min = Math.floor((now - o.sinceMs) / 60000), ok = min >= DEMO_MIN;
+    DEMO_STATE.extra = { day: now.getDate(), inT: o.since, outT: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+      min: min, workout: args[3] || '', status: ok ? 'นับ' : 'ไม่นับ', note: ok ? 'ลองในโหมดตัวอย่าง (ไม่บันทึกจริง)' : 'อยู่ ' + min + ' นาที (ขั้นต่ำ ' + DEMO_MIN + ')', photo: o.photo || '', branch: o.near };
+    DEMO_STATE.open = null;
+    return demoData();
+  }
+  throw new Error('นี่คือโหมดตัวอย่าง ไม่บันทึกจริง');
+}
+function demoData() {                                         // ข้อมูลสมมติของ "พนักงานทดลอง" + รอบที่ลองเช็คอิน
+  const d = demoBase(), x = DEMO_STATE.extra;
+  d.open = DEMO_STATE.open;
+  if (x) {
+    d.recent.unshift(Object.assign({ mon: d.recent.length ? d.recent[0].mon : '' }, x));
+    if (x.status === 'นับ') {                                    // นับ → เพิ่มครั้ง + น้องผอมลง (โหมดตัวอย่างให้เห็นตัวเลขขยับเสมอ)
+      if (d.cal.done.indexOf(x.day) < 0) d.cal.done.push(x.day); d.month.count++; d.week.count++; d.month.totalMin += x.min; d.petLv.level = Math.min(8, d.petLv.level + 1); d.petLv.idle = 0;
+    }
+  }
+  return d;
+}
+function demoBase() {
   const now = new Date(), y = now.getFullYear(), m = now.getMonth(), today = now.getDate();
   const TH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
   const done = [10, 14].filter(d => d <= today);                 // ตรงกับพนักงานทดลองในรายงานหมอ
   return {
     me: { name: 'พนักงานทดลอง', animal: 'cat', pet: 'ส้มจี๊ด', admin: false, theme: '' },
-    minMinutes: 30, branches: ['Anytime Bukit Point', 'Anytime Again Pattaya'], open: null,
+    minMinutes: DEMO_MIN, branches: ['Anytime Bukit Point', 'Anytime Again Pattaya'], open: null,
     month: { count: done.length, goal: 8, daysLeft: new Date(y, m + 1, 0).getDate() - today + 1, name: TH[m] + ' ' + (y + 543), totalMin: done.length * 55 },
     week: { count: 1, goal: 2 },
     cal: { days: new Date(y, m + 1, 0).getDate(), firstDow: (new Date(y, m, 1).getDay() + 6) % 7, today: today, done: done },
@@ -344,10 +389,7 @@ function demoData() {                                         // ข้อมู
   };
 }
 async function call(fn, ...args) {
-  if (DEMO) {                                                  // โหมดตัวอย่าง: ดูได้ แต่กดบันทึกอะไรไม่ได้
-    if (fn === 'getDashboard') return demoData();
-    throw new Error('นี่คือโหมดตัวอย่าง ไม่บันทึกจริง');
-  }
+  if (DEMO) return demoCall(fn, args);                          // โหมดตัวอย่าง: จำลองทั้งหมดในเครื่อง
   const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) }); // ส่งแบบ text/plain → ไม่ติด CORS
   const j = await r.json();                                   // คำตอบ {ok, data | error}
   if (!j.ok) throw new Error(j.error);                        // หลังบ้านแจ้ง error → โยนให้ catch แสดง
@@ -559,7 +601,7 @@ $('btnPinSave').onclick = async () => {                          // เปลี
 $('btnChangePet').onclick = () => { $('sheet').style.display = 'none'; showPetPick(DATA); };
 function exitDemo() { DEMO = false; show('demoBar', false); $('sheet').style.display = 'none'; applyTheme((localStorage.getItem('gymTheme')) || 'dark'); showLogin(); }
 $('btnDemo').onclick = () => {                                   // เข้าโหมดตัวอย่าง (ไม่ใช้ PIN ไม่ต่อข้อมูลจริง)
-  DEMO = true; AUTH = null; show('demoBar', true); enterApp(demoData());
+  DEMO = true; AUTH = null; DEMO_STATE = { open: null, extra: null }; show('demoBar', true); enterApp(demoData());
 };
 $('btnDemoExit').onclick = exitDemo;
 $('btnLogout').onclick = () => { if (DEMO) return exitDemo(); if (confirm('ออกจากระบบ?')) { store.clear(); AUTH = null; DATA = null; $('sheet').style.display = 'none'; busy(true); showLogin(); } };
@@ -571,7 +613,8 @@ $('chips').onclick = e => { const w = e.target.dataset.w; if (!w) return; picked
 $('btnPhoto').onclick = () => $('cam').click();
 $('cam').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  if (Date.now() - f.lastModified > 5 * 60 * 1000) { toast('❌ ต้องถ่ายรูปใหม่ตอนนี้'); e.target.value = ''; return; } // รูปเก่า = จากอัลบั้ม
+  // โหมดตัวอย่างใช้รูปเก่าได้ (เช่น ลองบนคอม)
+  if (!DEMO && Date.now() - f.lastModified > 5 * 60 * 1000) { toast('❌ ต้องถ่ายรูปใหม่ตอนนี้'); e.target.value = ''; return; } // รูปเก่า = จากอัลบั้ม
   try {
     photoData = await shrinkAndStamp(f);
     $('preview').src = photoData; $('preview').style.display = 'block';
@@ -588,7 +631,7 @@ function shrinkAndStamp(file) {                               // ย่อ ≤12
       const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, c.width, c.height);
       ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, c.height - 52, c.width, 52);
       ctx.fillStyle = '#c8f169'; ctx.font = 'bold 26px sans-serif';
-      ctx.fillText(AUTH.name + ' · ' + new Date().toLocaleString('th-TH'), 16, c.height - 17);
+      ctx.fillText((AUTH ? AUTH.name : 'พนักงานทดลอง') + ' · ' + new Date().toLocaleString('th-TH'), 16, c.height - 17);
       URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg', 0.75));
     };
     img.onerror = () => rej(new Error('อ่านรูปไม่ได้'));
@@ -598,7 +641,7 @@ function shrinkAndStamp(file) {                               // ย่อ ≤12
 async function doCheckIn() {
   busy(true, '📍 กำลังเช็คตำแหน่ง…');
   try {
-    const c = await getPos();
+    const c = DEMO ? await getPos().catch(() => ({})) : await getPos(); // โหมดตัวอย่าง: ไม่มี GPS ก็ลองต่อได้
     render(await call('checkIn', AUTH, c.latitude, c.longitude, photoData));
     photoData = null; $('preview').style.display = 'none'; show('btnIn', false); show('addBranchBox', false);
     $('btnPhoto').textContent = '📷 ถ่ายรูปเพื่อเช็คอิน'; $('btnPhoto').className = 'btn';
@@ -622,12 +665,15 @@ $('btnAddBranch').onclick = async () => {
     await doCheckIn();                                        // เพิ่มเสร็จ เช็คอินต่อเลย
   } catch (e) { toast('❌ ' + errMsg(e)); busy(false); }
 };
+$('btnSkip').onclick = () => {                                   // โหมดตัวอย่าง: ข้ามเวลาให้ครบขั้นต่ำ ไม่ต้องรอจริง
+  if (DEMO && DEMO_STATE.open) { DEMO_STATE.open.sinceMs -= DEMO_MIN * 60000; render(demoData()); toast('⏩ ข้ามไป ' + DEMO_MIN + ' นาทีแล้ว ลองเช็คเอาท์ได้เลย'); }
+};
 $('btnOut').onclick = async () => {
   const mins = Math.floor((Date.now() - DATA.open.sinceMs) / 60000);
   if (mins < DATA.minMinutes && !confirm('เพิ่งอยู่ ' + mins + ' นาที (ขั้นต่ำ ' + DATA.minMinutes + ') ออกตอนนี้จะไม่นับ ออกเลยไหม?')) return;
   try {
     busy(true, '📍 กำลังเช็คตำแหน่ง…');
-    const c = await getPos();
+    const c = DEMO ? await getPos().catch(() => ({})) : await getPos();
     const d = await call('checkOut', AUTH, c.latitude, c.longitude, Array.from(picked).join(', '));
     picked.clear(); document.querySelectorAll('.chip').forEach(x => x.classList.remove('on'));
     render(d);
@@ -734,7 +780,7 @@ function render(d) {
   // เช็คอิน / กำลังเล่น
   show('idleBox', !d.open); show('runBox', !!d.open);
   $('branchList').textContent = d.branches.length ? '📍 สาขาในระบบ: ' + d.branches.join(' · ') : '📍 ยังไม่มีสาขา — ไปถึงฟิตเนสแล้วกดเช็คอิน ระบบจะให้เพิ่มสาขา';
-  clearInterval(timerId);
+  clearInterval(timerId); show('btnSkip', DEMO && !!d.open);       // ปุ่มข้ามเวลาเฉพาะโหมดตัวอย่าง
   if (d.open) {
     $('since').textContent = d.open.since; $('runBranch').textContent = d.open.branch;
     const tick = () => {
