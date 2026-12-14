@@ -136,7 +136,7 @@ nav button span{display:block;font-size:20px} nav button.on{color:var(--lime);ba
   <header><div><small>ยินดีต้อนรับ 👋</small><h1>Gym <span>Check-in</span></h1></div></header>
   <main>
     <div class="card" id="stepName"><h3>คุณคือใคร?</h3><div class="names" id="nameList"></div>
-      <button class="btn ghost small" id="btnDemo" style="margin-top:12px">👀 ดูพนักงานทดลอง (ไม่ต้องใช้ PIN)</button>
+      <button class="hide" id="btnDemo"></button>
       <p class="mute" style="margin-bottom:0">ไม่เจอชื่อ? ติดต่อแอดมินให้เพิ่มชื่อในระบบ</p></div>
     <div class="card hide" id="stepPin">
       <h3 id="pinTitle"></h3>
@@ -330,17 +330,17 @@ let DEMO = false;                                              // โหมด�
 function demoData() {                                         // ข้อมูลสมมติของ "พนักงานทดลอง"
   const now = new Date(), y = now.getFullYear(), m = now.getMonth(), today = now.getDate();
   const TH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-  const done = [today - 12, today - 9, today - 6, today - 3, today - 1].filter(d => d > 0);
+  const done = [10, 14].filter(d => d <= today);                 // ตรงกับพนักงานทดลองในรายงานหมอ
   return {
     me: { name: 'พนักงานทดลอง', animal: 'cat', pet: 'ส้มจี๊ด', admin: false, theme: '' },
     minMinutes: 30, branches: ['Anytime Bukit Point', 'Anytime Again Pattaya'], open: null,
     month: { count: done.length, goal: 8, daysLeft: new Date(y, m + 1, 0).getDate() - today + 1, name: TH[m] + ' ' + (y + 543), totalMin: done.length * 55 },
     week: { count: 1, goal: 2 },
     cal: { days: new Date(y, m + 1, 0).getDate(), firstDow: (new Date(y, m, 1).getDay() + 6) % 7, today: today, done: done },
-    streak: { months: 1, weeks: 3 }, petLv: { level: done.length, idle: 1 },
-    recent: done.slice().reverse().map((d, i) => ({ day: d, mon: TH[m], inT: '18:0' + i, outT: '19:0' + i, min: i === 2 ? 25 : 58, status: i === 2 ? 'ไม่นับ' : 'นับ',
-      note: i === 2 ? 'อยู่ 25 นาที (ขั้นต่ำ 30)' : '', photo: '', workout: ['เวท', 'คาร์ดิโอ', 'เวท + คาร์ดิโอ'][i % 3], branch: i % 2 ? 'Anytime Again Pattaya' : 'Anytime Bukit Point' })),
-    inbody: [{ date: '1/' + (m + 1), weight: 58.4, smm: 22.1, pbf: 29.5, bmi: 22.8, vfl: 6 }, { date: '8/' + (m + 1), weight: 57.6, smm: 22.4, pbf: 28.4, bmi: 22.5, vfl: 6 }]
+    streak: { months: 0, weeks: 1 }, petLv: { level: done.length, idle: 1 },
+    recent: [{ day: 14, inT: '07:32', outT: '08:27', min: 55, workout: 'คาร์ดิโอ' }, { day: 10, inT: '18:05', outT: '19:02', min: 57, workout: 'เวท' }]
+      .filter(r => r.day <= today).map(r => Object.assign(r, { mon: TH[m], status: 'นับ', note: '', photo: '', branch: 'Anytime Bukit Point' })),
+    inbody: [{ date: '1/' + (m + 1), weight: 58.4, smm: 22.1, pbf: 29.5, bmi: 22.8, vfl: 6 }, { date: '12/' + (m + 1), weight: 57.6, smm: 22.4, pbf: 28.4, bmi: 22.5, vfl: 6 }]
   };
 }
 async function call(fn, ...args) {
@@ -435,11 +435,18 @@ function showLogin() {
   show('stepName', true); show('stepPin', false);
   call('getMembers').then(list => {
     busy(false);
-    $('nameList').innerHTML = list.filter(m => m.name !== 'พนักงานทดลอง').map(m => '<button data-n="' + esc(m.name) + '" data-p="' + (m.hasPin ? 1 : 0) + '"><span>' + m.emoji + '</span>' + esc(m.name) + '</button>').join('');
+    const btn = m => '<button data-n="' + esc(m.name) + '" data-p="' + (m.hasPin ? 1 : 0) + '"><span>' + m.emoji + '</span>' + esc(m.name) + '</button>';
+    const demoBtn = '<button data-demo="1"><span>🐱</span>พนักงานทดลอง<small style="display:block;font-size:11px;opacity:.6">ไม่ต้องใช้ PIN</small></button>';
+    const real = list.filter(m => m.name !== 'พนักงานทดลอง');          // พนักงานทดลองในชีตไม่ต้องโชว์ (ใช้ปุ่มโหมดตัวอย่างแทน)
+    const head = t => '<div class="mute" style="grid-column:1/-1;font-size:13px;margin-top:6px">' + t + '</div>';
+    $('nameList').innerHTML =                                       // กลุ่ม 1: หมอ / ทดลอง / แอดมิน · กลุ่ม 2: พนักงานจริง
+      head('👩‍⚕️ หมอ · ผู้ดูแล') + real.filter(m => m.viewer && !m.admin).map(btn).join('') + demoBtn + real.filter(m => m.viewer && m.admin).map(btn).join('') +
+      head('💪 พนักงาน') + real.filter(m => !m.viewer).map(btn).join('');
   }).catch(e => { busy(false); toast('❌ ' + errMsg(e)); });
 }
 $('nameList').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.demo) return $('btnDemo').onclick();             // พนักงานทดลอง → โหมดตัวอย่าง
   if (b.dataset.p === '0') return toast('ยังไม่มี PIN — ติดต่อแอดมินเพื่อขอ PIN เริ่มต้น'); // แอดมินต้องตั้ง PIN แรกให้ในชีต
   pickName = b.dataset.n; const first = false;
   $('pinTitle').textContent = 'สวัสดี ' + pickName + ' 👋';
