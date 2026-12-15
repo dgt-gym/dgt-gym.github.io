@@ -327,7 +327,7 @@ const store = {
 // =================== เรียกฝั่ง Code.gs ===================
 const API_URL = 'https://script.google.com/macros/s/AKfycbzO8gxiWt8kQ4pBbhtGvfr7LUAT-RIOqfrr6lPVsLSb0GEkFiXp9zAV9f3oO8KcLrGb8w/exec'; // หลังบ้าน (Apps Script)
 let DEMO = false;                                              // โหมดตัวอย่าง: ไม่ต่อหลังบ้านเลย
-const DEMO_MIN = 45;                                           // เวลาขั้นต่ำในโหมดตัวอย่าง (ให้ตรงกับ Settings)
+const DEMO_MIN = 15, DEMO_RADIUS = 50;                         // ให้ตรงกับ Settings/Branches                                           // เวลาขั้นต่ำในโหมดตัวอย่าง (ให้ตรงกับ Settings)
 let DEMO_STATE = { open: null, extra: null };                  // รอบที่ลองเช็คอินในโหมดตัวอย่าง (อยู่ในเครื่องเท่านั้น)
 const DEMO_BRANCHES = [['Anytime Bukit Point', 12.9084386, 100.8968382], ['Anytime Again Pattaya', 12.952085, 100.8891592]];
 function distM(a1, o1, a2, o2) {                               // ระยะห่าง 2 จุด (เมตร)
@@ -342,7 +342,7 @@ function demoCall(fn, args) {                                  // จำลอ�
     const [, lat, lng, photo] = args;
     if (!photo) throw new Error('ต้องถ่ายรูปก่อนเช็คอิน');
     const ds = DEMO_BRANCHES.map(b => [b[0], distM(lat, lng, b[1], b[2])]).sort((x, y) => x[1] - y[1]);
-    if (ds[0][1] > 200) throw new Error('NO_BRANCH ไม่อยู่ใกล้สาขาไหน (ใกล้สุด ' + ds[0][0] + ' ' + ds[0][1] + ' ม.)'); // เหมือนของจริง
+    if (ds[0][1] > DEMO_RADIUS) throw new Error('NO_BRANCH ไม่อยู่ใกล้สาขาไหน (ใกล้สุด ' + ds[0][0] + ' ' + ds[0][1] + ' ม.)'); // เหมือนของจริง
     const now = new Date();
     DEMO_STATE.open = { since: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), sinceMs: now.getTime(), branch: ds[0][0], photo: photo, near: ds[0][0] };
     return demoData();
@@ -350,7 +350,7 @@ function demoCall(fn, args) {                                  // จำลอ�
   if (fn === 'checkOut') {
     const o = DEMO_STATE.open; if (!o) throw new Error('ยังไม่ได้เช็คอิน');
     const b = DEMO_BRANCHES.find(x => x[0] === o.near), dist = distM(args[1], args[2], b[1], b[2]);
-    const now = new Date(), min = Math.floor((now - o.sinceMs) / 60000), inGym = dist <= 200, ok = inGym && min >= DEMO_MIN;
+    const now = new Date(), min = Math.floor((now - o.sinceMs) / 60000), inGym = dist <= DEMO_RADIUS, ok = inGym && min >= DEMO_MIN;
     DEMO_STATE.extra = { day: now.getDate(), inT: o.since, outT: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
       min: min, workout: args[3] || '', status: ok ? 'นับ' : 'ไม่นับ', note: !inGym ? 'เช็คเอาท์นอกฟิตเนส ' + dist + ' ม.' : (ok ? 'โหมดตัวอย่าง (ไม่บันทึกจริง)' : 'อยู่ ' + min + ' นาที (ขั้นต่ำ ' + DEMO_MIN + ')'), photo: o.photo || '', branch: o.near };
     DEMO_STATE.open = null;
