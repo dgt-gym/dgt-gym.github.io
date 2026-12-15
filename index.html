@@ -836,7 +836,8 @@ function loadTeam() {
         '<div class="mute">' + (x.count ? 'เฉลี่ย ' + x.avg + ' นาที/ครั้ง' : 'เดือนนี้ยังไม่ได้ไป') + '</div></div></div>' +
         (x.ib && x.ib.length ? '<table class="ibt"><tr><th>InBody</th><th>นน.</th><th>กล้าม</th><th>ไขมัน%</th><th>BMI</th><th>VFL</th></tr>' + x.ib.map(r => '<tr><td>' + [r.date, r.weight, r.smm, r.pbf, r.bmi, r.vfl].map(esc).join('</td><td>') + '</td></tr>').join('') + '</table>' : '') +
         (x.list.length ? x.list.map(s => '<div class="item"><div class="date"><b>' + s.d + '</b><span class="mute">' + esc(t.monthMap) + '</span></div><div style="flex:1">' +
-          '<div>' + esc(s.inT) + ' → ' + esc(s.outT) + ' · ' + s.min + ' นาที</div><div class="mute">📍 ' + esc(s.branch) + (s.workout ? ' · 🏋️ ' + esc(s.workout) : '') + '</div>' +
+          '<div>' + (s.st === 'กำลังเล่น' ? '<span class="badge b-ok">🟢 กำลังเล่น</span> เข้า ' + esc(s.inT) : esc(s.inT) + ' → ' + esc(s.outT) + ' · ' + s.min + ' นาที ' + (s.st === 'นับ' ? '<span class="badge b-ok">✅ นับ</span>' : '<span class="badge b-bad">⚠️ ไม่นับ</span>')) + '</div>' +
+          (s.st === 'ไม่นับ' && s.note ? '<div class="mute" style="font-size:13px">เหตุผล: ' + esc(s.note) + '</div>' : '') + '<div class="mute">📍 ' + esc(s.branch) + (s.workout ? ' · 🏋️ ' + esc(s.workout) : '') + '</div>' +
           (s.photo ? (AUTH ? '<button class="photoBtn" data-u="' + esc(s.photo) + '">📷 ดูรูป</button>' : '<a href="' + esc(s.photo) + '" target="_blank" style="font-size:13px">ดูรูป →</a>') : '') + '</div></div>').join('') : '') + '</div>').join('');
   }).catch(e => { busy(false); $('tvBody').innerHTML = '<div class="card">❌ ' + esc(errMsg(e)) + '</div>'; });
 }
